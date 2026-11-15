@@ -4,6 +4,8 @@
 **Status:** Foundation completed and validated; Core AD completed with [CLIENT01 integration](../05-hyper-v/README.md) on 10 October 2026  
 **Related AZ-802 areas:** AD DS, DNS, Group Policy, Windows Server remote management, Hyper-V, and troubleshooting
 
+The [November 2026 addendum](#november-2026-addendum--second-dc-ad-resilience-and-windows-time) extends this existing lab with DC02 on HV-HOST02, AD/DNS guest-level resilience, replication recovery and Windows Time validation. Project 02 remains in progress.
+
 ## Objective
 
 Build the first operational layer of a Windows Server 2025 homelab:
@@ -832,10 +834,12 @@ RDP logon was retested successfully with the standard account.
 - Group membership changes require a new logon token; a full sign-out/sign-in is necessary when validating newly assigned privileges.
 - AGDLP keeps role membership separate from resource permission assignment and is directly reusable for the next file-server lab.
 
-## Limitations
+## Limitations — October Foundation
 
-- `DC01` is currently the only domain controller and DNS server.
-- All VMs share one physical Hyper-V host; this does not provide host-level high availability.
+These points describe the original foundation. The November addendum records subsequent changes and current limits.
+
+- At the October foundation checkpoint, `DC01` was the only domain controller and DNS server; DC02 was added and validated in November.
+- The original guests shared HV-HOST01. DC02 now runs on HV-HOST02, but physical-host failover and Hyper-V HA remain untested.
 - The host was left outside the domain during this stage, which required an explicit WinRM trust and created the WAC remote credential-delegation scenario.
 - IPv6 was disabled only on the host management adapter for this IPv4 lab. A future dual-stack design should configure authoritative internal IPv6 DNS rather than rely on this workaround.
 - A production certificate, centralized logging, tested backup, monitoring, and recovery procedure are not yet implemented.
@@ -848,8 +852,8 @@ The planned file server was deployed as `FILE01`, and its domain integration, Fi
 Remaining work:
 
 1. Implement the separate workstation security baseline lab, beginning with Windows LAPS.
-2. Add `DC02` in the AD resilience project and validate DNS redundancy, replication, and FSMO operations.
-3. Add the FILE01 read-only negative regression test and independent backup/recovery evidence.
+2. Continue the remaining AD resilience checks after the validated DC02 deployment: fresh interactive sign-in during DC01 downtime, FSMO review and supported AD backup/restore.
+3. Add independent backup/recovery evidence. FILE01 read-only negative, quota-exhaustion and ABE tests were completed on 11 October and are documented in [Lab 04](../04-file-services/README.md).
 
 The implemented FILE01 permission model is:
 
@@ -859,3 +863,104 @@ User account
         -> Domain Local FILE01 resource group
             -> Share and NTFS permission
 ```
+
+---
+
+## November 2026 Addendum — Second DC, AD Resilience and Windows Time
+
+**Performed:** 14–15 November 2026  
+**Practical Hub alignment:** Project 02, P21–P25; this addendum belongs in the **existing** `labs/01-active-directory/README.md`, not a new lab/repository directory.  
+**Status:** Guest-level AD/DNS resilience and recovery **validated in tested scope**; full Project 02 remains in progress.
+
+### Objective and environment
+
+Deploy a writable additional domain controller on physically separate Hyper-V hardware and validate AD-integrated DNS, replication, controlled primary DC VM outage/recovery, and a PDC-led time hierarchy.
+
+| System | Role and address | Validated detail |
+|---|---|---|
+| HV-HOST01 | Server 2025 Datacenter Core, Hyper-V + WAC; `192.168.1.10` | Runs original DC01 and domain member guests |
+| HV-HOST02 | Gigabyte BRIX i3-10110U / PM981a 256 GB, Server 2025 Core + Hyper-V; `192.168.1.15` | Host reachable via WAC/RDP, external `vSwitch-External`, Intel I219-V custom-signed driver |
+| DC01 | Server 2025 Standard Core; `192.168.1.11`; forest-root PDC Emulator, DNS/GC/KDC | Original forest DC on HV-HOST01 |
+| DC02 | Server 2025 Standard Core; `192.168.1.16/24`; additional writable DNS/GC/KDC | Generation 2 VM on HV-HOST02, gateway `192.168.1.1` |
+| Domain | `ad.petrovicinfra.com`, NetBIOS `PETROVIC` | Existing domain and `Default-First-Site-Name` site preserved |
+
+**Hardware qualification:** The older HOST02 inventory lists 8 GB DDR4, while a later discussion reports a RAM upgrade/slot fault. The currently OS-detected RAM and exact DC02 VM/VHDX configuration were not re-read in the final validation; mark them **OPEN**, not assumed. Original VM *planning* referenced 2 vCPU, dynamic RAM 1/2/3 GB, 60 GB dynamic VHDX, Secure Boot in the guest, and no automatic checkpoints. No Hyper-V Replica/WSFC/physical-host failover was implemented. The patched/test-signed HOST02 NIC driver remains a separate Test Mode / physical Secure Boot risk.
+
+```mermaid
+flowchart TB
+    NTP["External NTP · Cloudflare / Windows"] -->|"manual NTP"| DC1["DC01 / PDC / DNS · 192.168.1.11"]
+    H1["HV-HOST01 · 192.168.1.10"] --> DC1
+    H2["HV-HOST02 · 192.168.1.15"] --> DC2["DC02 / DNS / GC · 192.168.1.16"]
+    DC1 <-->|"AD replication - five NCs"| DC2
+    DC1 -->|"NT5DS"| DC2
+    M["CLIENT01, MGMT01 · FILE01, VPN01"] -->|"AD DNS redundancy"| DC1
+    M --> DC2
+```
+
+### Deployment and directory validation
+
+1. HOST02 was configured with Server 2025 Core, Hyper-V, WAC/WinRM/RDP management and external networking. Evaluation ISO copied to `C:\ISO\WindowsServer2025-Eval.iso` on HOST02. `DC02` was deployed and given the existing domain DNS `192.168.1.11` before joining `ad.petrovicinfra.com`.
+2. DC02's AD DS role was installed (`Install-WindowsFeature AD-Domain-Services -IncludeManagementTools`); `Install-ADDSDomainController` used `-DomainName ad.petrovicinfra.com`, `-InstallDns` and `-ReplicationSourceDC DC01.ad.petrovicinfra.com`. DSRM credential was entered interactively. A too-short DSRM password failed prerequisite validation and was corrected; subsequent promotion/restart succeeded. No password is stored.
+3. Initially some DC01→DC02 naming-context attempts returned **1908, Could not find domain controller**. Local `dcdiag /test:Advertising /test:SysVolCheck` on DC02 passed and NTDS/DNS/KDC/Netlogon/DFSR services were running. All **five** replication naming contexts subsequently had successful inbound attempts: Domain, Configuration, Schema, DomainDnsZones, ForestDnsZones. `repadmin /replsummary` returned **0/5 failures in both directions**.
+4. DNS zones `ad.petrovicinfra.com` and `_msdcs.ad.petrovicinfra.com` existed on **both** DCs as AD-integrated Primary zones. Explicit queries to `192.168.1.11` and `192.168.1.16` resolved both DC01/DC02 A records and LDAP SRV targets. SYSVOL and NETLOGON UNC shares returned `True` for both controllers.
+5. AD query of `vladimir.petrovic` against DC02 succeeded. `Test-ComputerSecureChannel` with DC02 passed on MGMT01 and CLIENT01. FILE01 and VPN01 each reported secure channel `True` and DC02 A record `192.168.1.16`.
+
+**DNS client failover configuration validated:**
+
+| Server(s) | Preferred DNS | Alternate DNS |
+|---|---|---|
+| DC01 | `192.168.1.16` | `192.168.1.11` |
+| DC02 | `192.168.1.11` | `192.168.1.16` |
+| MGMT01, CLIENT01, FILE01, VPN01 | `192.168.1.11` | `192.168.1.16` |
+
+### Controlled DC01 guest outage and recovery
+
+Pre-check confirmed both host management paths, DC01/DC02 in `Running` state, and five service/network checks. HOST01 remained online. DC01 was shut down gracefully **as a guest VM**; during this interval CLIENT01:
+
+- located DC02 using `nltest /dsgetdc:ad.petrovicinfra.com /force`;
+- returned `True` from `Test-ComputerSecureChannel -Server DC02.ad.petrovicinfra.com`;
+- successfully retrieved a CIFS service ticket with `klist get cifs/FILE01.ad.petrovicinfra.com`;
+- returned `True` for `Test-Path '\\ad.petrovicinfra.com\Shares\IT'`.
+
+A later `klist tgt` showed a cached TGT owned by `vladimir.petrovic`; **a fresh interactive sign-in while DC01 was off was not performed**. A cached TGT is not proof of a new logon or which DC issued it. No FSMO role movement was attempted.
+
+On returning DC01 VM to `Running`, LDAP TCP 389 responded on both DCs. DC02 displayed **1722 — RPC server unavailable** for Configuration and Schema replication, with failed-attempt timestamps during the intentional DC01 outage. DC02→DC01 TCP 135 connectivity passed. Both targeted recovery commands succeeded:
+
+```powershell
+# Run on MGMT01 as PETROVIC\adm-vpetrovic; destination DC02, source DC01
+repadmin /replicate DC02 DC01 "CN=Configuration,DC=ad,DC=petrovicinfra,DC=com"
+repadmin /replicate DC02 DC01 "CN=Schema,CN=Configuration,DC=ad,DC=petrovicinfra,DC=com"
+repadmin /replsummary
+repadmin /showrepl DC01 /errorsonly
+repadmin /showrepl DC02 /errorsonly
+```
+
+The two targeted commands each returned `Sync from DC01 to DC02 completed successfully`. `repadmin /replsummary` returned **0/5 errors both directions**; a historical `Source: DC01` line in `showrepl` still referenced the outage despite successful recent per-partition replication. After final Windows Time configuration, the operator explicitly confirmed that the last replication health check passed with zero errors for all five naming contexts; the complete final console output was not separately preserved.
+
+### Windows Time hierarchy
+
+Before the change both DCs were on `Type=NT5DS`, selected `VM IC Time Synchronization Provider`, had guest `VMICTimeProvider.Enabled=1`, and used `Pacific Standard Time`. Public `time.windows.com` and `time.cloudflare.com` both answered `w32tm /stripchart` from DC01 (roughly 6–9 ms measured offsets). Both DCs were set to Windows time zone `Central Europe Standard Time`; local/UTC display was checked.
+
+- **DC01 (PDC):** W32Time registry backed up to `C:\Windows\Temp\W32Time-DC01-before-NTP.reg`. Manual NTP peers `time.windows.com,0x8 time.cloudflare.com,0x8`; W32Time `Type=NTP`, guest `VMICTimeProvider.Enabled=0`; `w32tm /config /reliable:yes /update`, `AnnounceFlags=5`, NtpServer provider enabled. Final active source `time.cloudflare.com,0x8`, **Stratum 4**, `Leap Indicator=0`.
+- **DC02:** W32Time registry backed up to `C:\Windows\Temp\W32Time-DC02-before-NT5DS.reg`. `w32tm /config /syncfromflags:domhier /update`, guest `VMICTimeProvider.Enabled=0`; W32Time restart/resync successful. Final active source `DC01.ad.petrovicinfra.com`, `Type=NT5DS`, **Stratum 5**, `Leap Indicator=0`, reference `192.168.1.11`.
+- `w32tm /monitor /computers:DC01,DC02` showed approximately −3.9 ms and −0.37 ms **against the MGMT01 monitoring clock**, not an absolute DC-to-DC long-term drift metric.
+
+The Hyper-V **guest W32Time provider** was disabled; host-level VM time-sync integration services and physical hosts were not modified. Registry exports are local rollback configuration, **not** AD System State backups; no registry restore was tested.
+
+### Validation, cleanup and limitations
+
+| Check | Result |
+|---|---|
+| Two writable DCs / DNS / GC / KDC, five naming-context replication | PASS |
+| AD-integrated zones, A/SRV records, SYSVOL/NETLOGON on both DCs | PASS |
+| Six system DNS client redundancy settings, four domain member secure-channel checks | PASS |
+| DC02 Locator/CIFS/DFS during graceful DC01 guest outage | PASS |
+| DC01 guest restart and replication recovery | PASS |
+| DC01 manual/reliable NTP, DC02 domain hierarchy and time zone | PASS |
+| **New interactive domain logon while DC01 unavailable** | **OPEN — not tested** |
+| Physical HOST01 loss, Hyper-V Replica, WSFC/host HA, FSMO transfer/seizure, actual AD restore | **NOT TESTED** |
+
+**Resulting state and cleanup:** DC01 and DC02 both running; AD replication 0/5 both ways; failed-outage condition removed; no artificial network route or temporary test identity introduced during this milestone; previous FILE01/VPN/GPO cleanups untouched. DNS and W32Time configurations intentionally retained. Host-02 driver signing/Test Mode and physical Secure Boot require separate, controlled remediation. Do not automatically add Domain Admins to CLIENT01 local Administrators: workstation elevation was validated with dedicated `PETROVIC\adm-wks-vpetrovic` via `GG-WKS-Admins`.
+
+**Next steps:** Read-only HOST02 RAM/VM/VHDX inventory; separately approved fresh interactive domain logon with DC01 unavailable; FSMO role review; supported System State / AD recovery; driver hardening planning; later independent Hyper-V Replica/cluster exercises. These are not prerequisites retroactively invalidating the completed tests above.
+

@@ -13,7 +13,9 @@ The core infrastructure milestone was completed on 4 October 2026. The `FILE01` 
 | `HV-HOST01` | Windows Server 2025 Datacenter Core; Hyper-V, Windows Admin Center gateway, and Server Core App Compatibility installed |
 | Host storage | Kingston A400 120 GB for `C:`; WD SN720 512 GB as `V:` ReFS datastore labelled `HyperV-VMs` |
 | Virtual networking | External Hyper-V switch `vSwitch-External`; host management address `192.168.1.10` |
-| `DC01` | Windows Server 2025 Standard Core; AD DS and DNS; `192.168.1.11` |
+| `DC01` | Windows Server 2025 Standard Core; AD DS, DNS, GC/KDC and PDC Emulator; `192.168.1.11`; external reliable NTP |
+| `HV-HOST02` | Windows Server 2025 Core and Hyper-V; `192.168.1.15`; hosts DC02; OS-visible RAM inventory and driver hardening remain open |
+| `DC02` | Windows Server 2025 Standard Core; additional writable AD DS/DNS/GC/KDC; `192.168.1.16`; domain time hierarchy |
 | Directory | Forest/domain `ad.petrovicinfra.com`; NetBIOS name `PETROVIC` |
 | `MGMT01` | Windows Server 2025 Standard Desktop Experience; domain joined; RSAT and RDP; `192.168.1.13` |
 | `FILE01` | Domain-joined file server in the File Servers OU; `192.168.1.12`; dedicated 40 GB dynamic data VHDX; NTFS `D:` volume labelled `Data` |
@@ -32,7 +34,9 @@ Detailed implementation and validation notes are in:
 - [Lab 04: FILE01 File Services](labs/04-file-services/README.md)
 - [Lab 05: CLIENT01 Windows 11 Enterprise Domain Integration](labs/05-hyper-v/README.md)
 
-## Architecture
+## Architecture — October 2026 HOST01 Foundation
+
+This diagram preserves the original HOST01 foundation. The [November two-host milestone](labs/01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time) documents the current DC01/DC02 topology.
 
 ```mermaid
 flowchart TB
@@ -110,6 +114,15 @@ adm-vpetrovic
 
 The built-in domain Administrator is retained as a recovery account rather than used for routine administration.
 
+## November 2026 Identity-Resilience Milestone
+
+- `HV-HOST02` (Windows Server 2025 Core/Hyper-V, `192.168.1.15`) runs the new writable `DC02` guest (`192.168.1.16`). `DC01` remains on `HV-HOST01` (`192.168.1.10`). Both DCs host AD-integrated DNS, GC and KDC services.
+- Both DNS servers resolve the two DC A records and LDAP SRV targets; DNS client redundancy is configured for DC01, DC02, MGMT01, CLIENT01, FILE01 and VPN01. Five AD naming contexts replicate with **0/5 failures in both directions** at the final 15 November checkpoint.
+- A controlled **DC01 guest VM outage** validated CLIENT01 DC02 discovery, secure channel, CIFS service-ticket retrieval and access to the existing domain-based DFS share. DC01 was restarted, and outage-related RPC `1722` replication failures were successfully resolved by targeted replication.
+- DC01 acts as PDC Emulator and reliable NTP client of `time.cloudflare.com` / `time.windows.com` (Stratum 4). DC02 follows the domain `NT5DS` time hierarchy via DC01 (Stratum 5); both use the Central Europe time zone.
+- **Limits:** a new interactive logon during DC01 downtime, full physical-host loss, Hyper-V Replica/WSFC, FSMO reassignment and supported AD backup/restore are not tested. HOST02 custom-signed I219-V driver/Test Mode and physical Secure Boot require future remediation. The exact OS-visible HOST02 RAM and DC02 VHDX allocation remain to be re-inventoried.
+- Detailed validated steps, incidents and rollback context: [Lab 01 — November Addendum](labs/01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time).
+
 ## Validated Outcomes
 
 - Hyper-V uses the dedicated ReFS datastore for default VM and VHDX paths.
@@ -147,11 +160,11 @@ The built-in domain Administrator is retained as a recovery account rather than 
 
 | Area | Status | Next evidence |
 |---|---|---|
-| Core AD domain and CLIENT01 integration | Completed and validated | Continue with the separate AD resilience project: second DC, replication, and DNS redundancy |
+| Core AD domain and CLIENT01 integration | Completed and validated | DC02, replication, DNS redundancy and guest-level failover validated; continue the remaining Project 02 recovery checks |
 | Group Policy — Lab 03 | Practical block completed and validated; cleanup confirmed | Preserve the documented scope and filtering behavior in later regression tests |
 | File services | `FILE01` foundation, RO/quota/ABE, DFS Namespace/GPP, and cleanup completed and validated | TrueNAS, storage integration, and independent backup remain planned; DFS Replication and HA have not been implemented |
-| AD resilience and recovery | Planned | Bring up `HV-HOST02` when its power supply is available, then deploy a second DC, DNS redundancy, replication, FSMO review, and recovery exercises |
-| Hyper-V operations | In progress; `CLIENT01` and `VPN01` deployments validated | Export/import, recovery, repeatable inventory, and later Replica validation |
+| AD resilience and recovery — Project 02 | In progress; DC02, DNS redundancy, guest-level failover/recovery, replication and time hierarchy tested | Fresh interactive sign-in during DC01 downtime, FSMO review, site scenarios and supported AD backup/restore remain open |
+| Hyper-V operations | In progress; `CLIENT01`, `VPN01` and `DC02` deployments validated | Export/import, recovery, repeatable inventory, and later Replica validation |
 | Network services and VPN | RRAS/SSTP + NPS block completed and validated | DHCP remains planned; external-router/public-client validation remains separate |
 | Security and monitoring | Planned | LAPS, Defender, auditing, Zabbix, and incident exercises |
 | Hybrid integration | Planned | Azure Arc and controlled Azure services within budget |
@@ -167,4 +180,5 @@ The built-in domain Administrator is retained as a recovery account rather than 
 
 ## Next Step
 
-The `VPN01` RRAS/SSTP and NPS practical block is complete and validated. The next infrastructure-resilience milestone is `HV-HOST02` bring-up followed by `DC02` when the BRIX power supply is available. Until that dependency is cleared, the separate Windows workstation security baseline (Windows LAPS, Defender Firewall, auditing, local administrator group management, and PowerShell logging) and DHCP remain planned blocks rather than completed work. The FILE01 RO/quota/ABE and DFS tests remain closed.
+Complete the read-only HOST02 RAM, VM and VHDX inventory and review Test Mode/Secure Boot remediation. Continue Project 02 with a separately controlled fresh interactive sign-in during DC01 downtime, FSMO review, site scenarios and supported System State/AD recovery. Full physical-host loss, Hyper-V Replica and WSFC remain untested. DHCP and the broader security, monitoring and storage work remain separate roadmap items. The completed FILE01 RO/quota/ABE, DFS, Group Policy and VPN tests remain closed.
+
