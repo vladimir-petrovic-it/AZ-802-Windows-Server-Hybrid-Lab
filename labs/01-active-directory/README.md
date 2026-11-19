@@ -852,7 +852,7 @@ The planned file server was deployed as `FILE01`, and its domain integration, Fi
 Remaining work:
 
 1. Implement the separate workstation security baseline lab, beginning with Windows LAPS.
-2. Continue the remaining AD resilience checks after the validated DC02 deployment: fresh interactive sign-in during DC01 downtime, FSMO review and supported AD backup/restore.
+2. Continue the remaining AD resilience checks after the validated DC02 deployment: FSMO review and supported AD backup/restore. Fresh interactive sign-in during DC01 downtime was validated on 17 November.
 3. Add independent backup/recovery evidence. FILE01 read-only negative, quota-exhaustion and ABE tests were completed on 11 October and are documented in [Lab 04](../04-file-services/README.md).
 
 The implemented FILE01 permission model is:
@@ -884,7 +884,7 @@ Deploy a writable additional domain controller on physically separate Hyper-V ha
 | DC02 | Server 2025 Standard Core; `192.168.1.16/24`; additional writable DNS/GC/KDC | Generation 2 VM on HV-HOST02, gateway `192.168.1.1` |
 | Domain | `ad.petrovicinfra.com`, NetBIOS `PETROVIC` | Existing domain and `Default-First-Site-Name` site preserved |
 
-**Hardware qualification:** The older HOST02 inventory lists 8 GB DDR4, while a later discussion reports a RAM upgrade/slot fault. The currently OS-detected RAM and exact DC02 VM/VHDX configuration were not re-read in the final validation; mark them **OPEN**, not assumed. Original VM *planning* referenced 2 vCPU, dynamic RAM 1/2/3 GB, 60 GB dynamic VHDX, Secure Boot in the guest, and no automatic checkpoints. No Hyper-V Replica/WSFC/physical-host failover was implemented. The patched/test-signed HOST02 NIC driver remains a separate Test Mode / physical Secure Boot risk.
+**Hardware qualification — updated 17 November:** The 16 November read-only inventory reported 7.84 GB OS-visible RAM (4.63 GB free at collection time). On 17 November, `HV-HOST02` under its local administrator account reported one CIM memory module: 8 GB SK Hynix `HMAA1GS6CJR6N-XN`, `ChannelB-DIMM0` / `BANK 2`, `Speed=3200`; `Win32_PhysicalMemoryArray.MemoryDevices=2`. This does not establish the physical occupancy or failure of the other slot. DC02 was the sole running VM: Generation 2, 2 vCPU, Dynamic Memory 1/2/3 GB min/start/max (1.51 GB assigned at collection time); dynamic VHDX `C:\Hyper-V\Virtual Hard Disks\DC02\DC02.vhdx`, 60 GB capacity / 14.94 GB file size. Host C: was 237.49 GB total / 202.96 GB free. `bcdedit /enum '{current}'` returned `testsigning Yes` and `hypervisorlaunchtype Auto`; `Confirm-SecureBootUEFI` returned `False`. Inventory is complete; driver hardening remains open. The inventory commands made no configuration changes and required no restart, cleanup or rollback. Hyper-V Replica/WSFC/physical-host failover remain untested.
 
 ```mermaid
 flowchart TB
@@ -922,7 +922,7 @@ Pre-check confirmed both host management paths, DC01/DC02 in `Running` state, an
 - successfully retrieved a CIFS service ticket with `klist get cifs/FILE01.ad.petrovicinfra.com`;
 - returned `True` for `Test-Path '\\ad.petrovicinfra.com\Shares\IT'`.
 
-A later `klist tgt` showed a cached TGT owned by `vladimir.petrovic`; **a fresh interactive sign-in while DC01 was off was not performed**. A cached TGT is not proof of a new logon or which DC issued it. No FSMO role movement was attempted.
+A later `klist tgt` showed a cached TGT owned by `vladimir.petrovic`; **a fresh interactive sign-in while DC01 was off was not performed at the 15 November checkpoint**; the 17 November follow-up below closes that test. A cached TGT is not proof of a new logon or which DC issued it. No FSMO role movement was attempted.
 
 On returning DC01 VM to `Running`, LDAP TCP 389 responded on both DCs. DC02 displayed **1722 — RPC server unavailable** for Configuration and Schema replication, with failed-attempt timestamps during the intentional DC01 outage. DC02→DC01 TCP 135 connectivity passed. Both targeted recovery commands succeeded:
 
@@ -957,10 +957,21 @@ The Hyper-V **guest W32Time provider** was disabled; host-level VM time-sync int
 | DC02 Locator/CIFS/DFS during graceful DC01 guest outage | PASS |
 | DC01 guest restart and replication recovery | PASS |
 | DC01 manual/reliable NTP, DC02 domain hierarchy and time zone | PASS |
-| **New interactive domain logon while DC01 unavailable** | **OPEN — not tested** |
+| **New interactive domain logon while DC01 unavailable** | **PASS — 17 November: operator-confirmed sign-out/new sign-in during DC01 Off, fresh initial TGT from DC02, and recovery 0/5** |
 | Physical HOST01 loss, Hyper-V Replica, WSFC/host HA, FSMO transfer/seizure, actual AD restore | **NOT TESTED** |
 
 **Resulting state and cleanup:** DC01 and DC02 both running; AD replication 0/5 both ways; failed-outage condition removed; no artificial network route or temporary test identity introduced during this milestone; previous FILE01/VPN/GPO cleanups untouched. DNS and W32Time configurations intentionally retained. Host-02 driver signing/Test Mode and physical Secure Boot require separate, controlled remediation. Do not automatically add Domain Admins to CLIENT01 local Administrators: workstation elevation was validated with dedicated `PETROVIC\adm-wks-vpetrovic` via `GG-WKS-Admins`.
 
-**Next steps:** Read-only HOST02 RAM/VM/VHDX inventory; separately approved fresh interactive domain logon with DC01 unavailable; FSMO role review; supported System State / AD recovery; driver hardening planning; later independent Hyper-V Replica/cluster exercises. These are not prerequisites retroactively invalidating the completed tests above.
+**Next steps:** Read-only FSMO role review; supported System State / AD recovery; driver hardening planning; later independent Hyper-V Replica/cluster exercises. These are not prerequisites retroactively invalidating the completed tests above.
 
+### 17 November follow-up — DC02 TGT and recovery evidence
+
+MGMT01 (`PETROVIC\adm-vpetrovic`) reported zero replication failures (0/5 for each source and destination) at 22:58:40 and again at 23:04:38. Both domain controllers were writable Global Catalogs at their documented addresses. HV-HOST01 (local administrator session) showed DC01, CLIENT01 and MGMT01 Running before the test and DC01 Running afterward.
+
+CLIENT01 (`PETROVIC\vladimir.petrovic`) reported `LOGONSERVER=\\DC02` and logon ID `0:0x2b634d3`. The primary initial TGT for `krbtgt/AD.PETROVICINFRA.COM` used AES-256-CTS-HMAC-SHA1-96 and listed `Kdc Called: DC02.ad.petrovicinfra.com`, with Start Time 17 November 14:01:11 local. CLIENT01 was configured for `Pacific Standard Time`; this corresponds to 23:01:11 in Belgrade. Time-zone conversion is not an independent clock-drift test.
+
+**Validated:** The operator explicitly confirmed full sign-out and new interactive sign-in while DC01 was Off. Together with the fresh initial TGT issued by DC02, this closes the interactive authentication test as **PASS**. DC01 was Running afterward and replication returned 0/5 in every summary row. No repeat is required.
+
+CLIENT01 was subsequently changed to `Central Europe Standard Time` with `Set-TimeZone -Id "Central Europe Standard Time"`. Returned `Get-TimeZone` output confirmed Belgrade/UTC+01:00 and daylight-saving support; `Get-Date` displayed 17 November 23:07:57. The instructed elevation account was `PETROVIC\adm-wks-vpetrovic`; a fresh `whoami` for that elevation was not provided. The previous Pacific zone is the rollback value; rollback was not performed. No NTP configuration change was made by this command.
+
+**Cleanup and limits:** DC01 is Running, replication recovery is validated, and no temporary identities, routes or policies were introduced for this test. The time-zone correction is retained. FSMO review and supported AD restore remain open; physical-host HA is not established.
