@@ -6,12 +6,15 @@ The repository is aligned with AZ-802 subject areas, but it is designed as a pro
 
 ## Current Status
 
+**29 November 2026 — LAB-NET-01 completed.** SW01 is commissioned and MGMT01 manages both standalone Hyper-V hosts. Cross-host VLAN 50 ICMP and ARP, VLAN 51 isolation, and recovery on VLAN 50 were validated. See the [lab report](labs/02-dns/LAB-NET-01.md) and [current network architecture](docs/network.md).
+
 The core infrastructure milestone was completed on 4 October 2026. The `FILE01` file-services foundation was completed and validated on 6 October 2026; read-only positive/negative access, hard-quota exhaustion, ABE, and cleanup were validated on 11 October, followed by DFS Namespace/GPP integration and cleanup on 12 October. The `CLIENT01` Windows 11 Enterprise deployment and domain-integration lab was completed and validated on 10 October 2026. The Lab 03 Group Policy practical block was completed and validated on 11 October 2026, including positive and negative tests and cleanup. The `VPN01` RRAS/SSTP and NPS block was completed and validated on 14 October 2026 with positive and negative NPS authorization, certificate trust, routed SMB proof, and cleanup of the temporary test route and session.
 
 | Component | Current state |
 |---|---|
 | `HV-HOST01` | Windows Server 2025 Datacenter Core; Hyper-V, Windows Admin Center gateway, and Server Core App Compatibility installed |
 | Host storage | Kingston A400 120 GB for `C:`; WD SN720 512 GB as `V:` ReFS datastore labelled `HyperV-VMs` |
+| `SW01` | TP-Link JetStream T1600G-18TS V2.0 at `192.168.1.17` with VLAN 1 management and tagged VLAN 50 lab traffic |
 | Virtual networking | External Hyper-V switch `vSwitch-External`; host management address `192.168.1.10` |
 | `DC01` | Windows Server 2025 Standard Core; AD DS, DNS, GC/KDC and PDC Emulator; `192.168.1.11`; external reliable NTP |
 | `HV-HOST02` | Windows Server 2025 Core and Hyper-V; `192.168.1.15`; hosts DC02; OS-visible RAM 7.84 GB; inventory complete; driver hardening remains open |
@@ -30,9 +33,14 @@ Detailed implementation and validation notes are in:
 
 - [Lab 01: Core Infrastructure Foundation](labs/01-active-directory/README.md)
 - [Lab 02: Network Services — RRAS VPN and NPS](labs/02-dns/README.md)
+- [LAB-NET-01: SW01 Baseline and 802.1Q Hyper-V Integration](labs/02-dns/LAB-NET-01.md)
 - [Lab 03: Group Policy](labs/03-group-policy/README.md)
 - [Lab 04: FILE01 File Services](labs/04-file-services/README.md)
 - [Lab 05: CLIENT01 Windows 11 Enterprise Domain Integration](labs/05-hyper-v/README.md)
+
+## Architecture — November 2026 Two-Host Network
+
+SW01 connects both standalone Hyper-V hosts through their external vSwitch uplinks. Port `1/0/1` serves HV-HOST02 and `1/0/2` serves HV-HOST01. VLAN 1 carries the existing LAN. Tagged VLAN 50 carries the Alpine test traffic between the two hosts. The [network topology, IP plan and SW01 port map](docs/network.md) document the current layout.
 
 ## Architecture — October 2026 HOST01 Foundation
 
@@ -160,6 +168,8 @@ The built-in domain Administrator is retained as a recovery account rather than 
 
 ## Repository Roadmap
 
+The [networking lab series](docs/network.md#network-project-status) is **1 of 7 labs complete (14%)**. LAB-NET-01 is validated. Inter-VLAN routing and ACL validation are planned.
+
 | Area | Status | Next evidence |
 |---|---|---|
 | Core AD domain and CLIENT01 integration | Completed and validated | DC02, replication, DNS redundancy and guest-level failover validated; continue the remaining Project 02 recovery checks |
@@ -181,6 +191,8 @@ The built-in domain Administrator is retained as a recovery account rather than 
 - This is a homelab. Multiple VMs on one physical host do not demonstrate host-level high availability.
 
 ## Next Step
+
+For the networking series, proceed with the inter-VLAN routing lab, followed by ACL policy and validation.
 
 Continue Project 02 with read-only FSMO role review, followed by supported System State/AD recovery and site scenarios. HOST02 inventory and fresh interactive sign-in during DC01 downtime are complete. Review Test Mode/Secure Boot remediation separately. Full physical-host loss, Hyper-V Replica and WSFC remain untested. DHCP and the broader security, monitoring and storage work remain separate roadmap items. The completed FILE01 RO/quota/ABE, DFS, Group Policy and VPN tests remain closed.
 
