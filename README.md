@@ -130,7 +130,7 @@ The built-in domain Administrator is retained as a recovery account rather than 
 - DC01 acts as PDC Emulator and reliable NTP client of `time.cloudflare.com` / `time.windows.com` (Stratum 4). DC02 follows the domain `NT5DS` time hierarchy via DC01 (Stratum 5); both use the Central Europe time zone.
 - On 17 November, a full sign-out and new interactive sign-in on CLIENT01 while DC01 was Off succeeded: the standard user received a fresh initial TGT from DC02. DC01 was returned to Running and replication again showed **0/5 failures**. CLIENT01's time zone was corrected to `Central Europe Standard Time`.
 - HOST02 inventory is complete: 7.84 GB OS-visible RAM, one reported 8 GB module and two SMBIOS memory slots; DC02 has 2 vCPU, Dynamic Memory 1/2/3 GB and a 60 GB dynamic VHDX (14.94 GB file size at collection time). Test Mode is enabled and physical Secure Boot is disabled.
-- **Limits:** full physical-host loss, Hyper-V Replica/WSFC, FSMO reassignment and supported AD backup/restore remain untested. HOST02 custom-signed I219-V driver hardening and the cause of the unreported second memory module remain unresolved.
+- **Limits:** full physical-host loss, AD workload replication via Hyper-V Replica, WSFC, FSMO reassignment and supported AD backup/restore remain open in Project 02. HOST02 custom-signed I219-V driver hardening and the cause of the unreported second memory module remain unresolved.
 - Detailed validated steps, incidents and rollback context: [Lab 01 — November Addendum](labs/01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time).
 
 ## Validated Outcomes
@@ -176,7 +176,7 @@ The [networking lab series](docs/network.md#network-project-status) is **1 of 7 
 | Group Policy — Lab 03 | Practical block completed and validated; cleanup confirmed | Preserve the documented scope and filtering behavior in later regression tests |
 | File services | `FILE01` foundation, RO/quota/ABE, DFS Namespace/GPP, and cleanup completed and validated | TrueNAS, storage integration, and independent backup remain planned; DFS Replication and HA have not been implemented |
 | AD resilience and recovery — Project 02 | In progress; DC02, DNS redundancy, guest-level failover/recovery, replication and time hierarchy tested | Fresh interactive sign-in during DC01 downtime validated on 17 November; FSMO review, site scenarios and supported AD backup/restore remain open |
-| Hyper-V operations | In progress; `CLIENT01`, `VPN01` and `DC02` deployments validated | Export/import, recovery, repeatable inventory, and later Replica validation |
+| Hyper-V operations | In progress; `CLIENT01`, `VPN01` and `DC02` deployments validated | [Planned Replica failover, reverse replication and failback validated](labs/05-hyper-v/README.md#hyper-v-replica--planned-failover-and-failback). Unplanned Failover is next. Export/import and repeatable inventory remain open. |
 | Network services and VPN | RRAS/SSTP + NPS block completed and validated | DHCP remains planned; external-router/public-client validation remains separate |
 | Security and monitoring | Planned | LAPS, Defender, auditing, Zabbix, and incident exercises |
 | Hybrid integration | Planned | Azure Arc and controlled Azure services within budget |
@@ -194,5 +194,5 @@ The [networking lab series](docs/network.md#network-project-status) is **1 of 7 
 
 For the networking series, proceed with the inter-VLAN routing lab, followed by ACL policy and validation.
 
-Continue Project 02 with read-only FSMO role review, followed by supported System State/AD recovery and site scenarios. HOST02 inventory and fresh interactive sign-in during DC01 downtime are complete. Review Test Mode/Secure Boot remediation separately. Full physical-host loss, Hyper-V Replica and WSFC remain untested. DHCP and the broader security, monitoring and storage work remain separate roadmap items. The completed FILE01 RO/quota/ABE, DFS, Group Policy and VPN tests remain closed.
+Continue Project 02 with read-only FSMO role review, followed by supported System State/AD recovery and site scenarios. HOST02 inventory and fresh interactive sign-in during DC01 downtime are complete. Review Test Mode/Secure Boot remediation separately. Full physical-host loss and WSFC remain open. The next Project 05 exercise is Hyper-V Replica Unplanned Failover. DHCP and the broader security, monitoring and storage work remain separate roadmap items. The completed FILE01 RO/quota/ABE, DFS, Group Policy and VPN tests remain closed.
 
