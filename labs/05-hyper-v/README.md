@@ -157,3 +157,14 @@ The deployment and integration objectives are complete. `CLIENT01` is a working 
 The Windows installation ISO was removed from the virtual DVD drive and a clean-state checkpoint named `DomainJoined-Baseline` was created after validation.
 
 A Hyper-V checkpoint is a short-term lab rollback point, not a backup. Workstation security hardening will be documented separately, beginning with Windows LAPS.
+
+## Hyper-V Replica — Planned Failover and Failback
+
+**Validation date:** 29 November 2026  
+**Status:** PASS for the planned disaster recovery exercise.
+
+A disposable virtual machine moved to its replica host during a planned failover. Reverse replication resumed, and a subsequent planned failback returned the virtual machine to its original host. The original replication direction resumed, and both hosts reported normal replication health.
+
+Two disposable guest files passed SHA-256 integrity checks after failback. The test files were removed and their absence was verified on the primary guest. Replication of the deletions was not independently verified.
+
+The exercise validated planned recovery for a single virtual machine. The next exercise is Unplanned Failover, with separate recovery-point and recovery-time evidence. Clustered high availability and physical-host outage remain outside the validated scope.
