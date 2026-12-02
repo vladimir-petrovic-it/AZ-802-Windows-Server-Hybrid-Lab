@@ -540,3 +540,46 @@ It does **not** demonstrate:
 - physical host high availability.
 
 The next infrastructure-resilience milestone remains the planned `HV-HOST02` bring-up and later `DC02` deployment when the second host has its required power supply. Windows LAPS/workstation hardening and DHCP remain separate planned blocks.
+
+---
+
+## December 2026 Addendum — DHCPv4 Relay and Failover
+
+**Status:** DHCP service failover, recovery, and manual unicast renewal passed for both reserved clients. The temporary guest access and addressing changes were cleaned up. Switch startup persistence remains unverified.
+
+### Environment and configuration
+
+| Component | Configuration |
+| --- | --- |
+| DHCP partners | `MGMT01` and `FILE01`, both on `HV-HOST01` |
+| Failover relationship | `MGMT01-FILE01-Failover`, 50/50 Load Balance, confirmed `Normal` on both partners. One-hour MCLT, authenticated relationship, automatic state transition disabled |
+| Client scopes | `LAB-VLAN50` and `LAB-VLAN51`, one Alpine reservation at the `.100` address in each subnet. Pools run from `.100` to `.200` with an eight-hour normal lease. |
+| Routed lab baseline | LAB-NET-02 validated bidirectional ICMP, traceroute via SW01, and gateway ARP. Both directions returned five of five replies with TTL 63. |
+| Relay | `SW01` forwards each test VLAN to both DHCP partners, for four relay entries |
+| Server return routing | Both DHCP servers have persistent routes to the two client subnets via SW01 |
+| Inbound DHCP rules | Relay UDP 67 → 67 from the relay addresses. Direct renewal UDP 68 → 67 is permitted on the Domain profile from the two client subnets, with a separate explicit block covering other IPv4 source ranges |
+
+### Validation
+
+- Both partners showed synchronized scopes and leases in `ActiveReservation` state for the two test clients.
+- During the controlled MGMT01 DHCP **service** outage, FILE01 completed Discover, Offer, Request, and ACK for both reserved clients. Each test lease was 3,600 seconds. After MGMT01 recovered, the relationship returned to `Normal`.
+- The server return routes were verified. During troubleshooting, each Alpine guest needed a temporary host route to FILE01 through its own VLAN gateway. The first attempt on the VLAN 51 guest used the VLAN 50 gateway and returned `Network unreachable`. Reachability was confirmed after correcting the next hop.
+- The initial explicit block for direct DHCP covered the test subnets. The revised block excludes those two subnets. The narrower Domain-profile allow rule carried the direct renewal traffic observed in both captures.
+- Both partners issued normal leases of 28,800 seconds after recovery. The DHCP data included the gateway for each VLAN, two DNS servers, and the internal DNS suffix. DNS resolution was outside the validation.
+
+### Direct unicast renewal
+
+The existing SSH sessions used the static guest addresses. Each guest had its reserved secondary address but no active DHCP client, so one BusyBox `udhcpc` process per guest obtained a lease. The PID file matched the running process before `SIGUSR1`. Server-side Windows Packet Monitor captures showed direct UDP 68 → 67 DHCPREQUEST and UDP 67 → 68 DHCPACK, with matching DHCP transaction IDs and DHCP option 53 values 3 and 5.
+
+| Client | Observed source and peer | DHCP transaction ID |
+| --- | --- | --- |
+| TEST-VM01, VLAN 50 | Reserved `.100` address → FILE01 | `0x94cb8330` |
+| TEST-VM02, VLAN 51 | Reserved `.100` address → MGMT01 | `0x6e7a171b` |
+
+### Cleanup and remaining checks
+
+The test clients, secondary lease addresses, temporary host routes, and one-off root/password SSH listeners were removed. Both Hyper-V guest consoles remained available. Traffic between the static guest addresses passed again in both directions with two replies out of two and TTL 63. The lab-only ICMP rule on MGMT01 was disabled. FILE01 already used `Central Europe Standard Time`. Both packet capture sessions were stopped and their evidence retained.
+
+SW01 showed all four relay entries in its running configuration. The startup export was obtained separately. A complete comparison with the running configuration was unavailable, so the global Save action remains pending. Natural T1 timing, DNS resolution, ACL enforcement, a new unreserved client during outage, and physical-host resilience remain unverified.
+
+Protocol and implementation context: [RFC 2131](https://datatracker.ietf.org/doc/html/rfc2131/), [Microsoft DHCP failover documentation](https://learn.microsoft.com/en-us/windows-server/networking/technologies/dhcp/dhcp-failover), and [Windows Packet Monitor](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/pktmon).
