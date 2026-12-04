@@ -133,7 +133,7 @@ The established drive-map design remains documented in [Lab 04](../04-file-servi
 
 The results above are the completed practical tests recorded in the 11 October 2026 session and confirmed in its completion request. This documentation update did not rerun the Windows lab. Raw session screenshots, the generated HTML report, temporary GPO identifiers, exact conflict values, and WQL queries are not included in this repository.
 
-Windows LAPS, Defender Firewall, advanced auditing, local administrator management, and PowerShell logging remain separate planned work. Completing this Group Policy block does not mark the wider hardening project complete.
+Dedicated workstation administrator elevation on CLIENT01 was validated later. Broader local administrator management, Windows LAPS, Defender Firewall, advanced auditing and PowerShell logging remain in the hardening track.
 
 ## Key Takeaways
 
@@ -147,4 +147,4 @@ Windows LAPS, Defender Firewall, advanced auditing, local administrator manageme
 
 The Group Policy practical block is completed and validated, including its positive and negative tests and confirmed restoration. Its documentation occupies the existing `labs/03-group-policy` section.
 
-The continuation recorded at the end of the session is the existing `FILE01` advanced practical block; broader security and infrastructure milestones remain tracked in the Practical Lab Hub.
+The subsequent FILE01 advanced block passed and is documented in [Lab 04](../04-file-services/README.md). The [repository roadmap](../../README.md#repository-roadmap) tracks open hardening work.

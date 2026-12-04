@@ -539,13 +539,13 @@ It does **not** demonstrate:
 - DHCP Server deployment or DHCP HA;
 - physical host high availability.
 
-The next infrastructure-resilience milestone remains the planned `HV-HOST02` bring-up and later `DC02` deployment when the second host has its required power supply. Windows LAPS/workstation hardening and DHCP remain separate planned blocks.
+The later milestones cover DC02 on HV-HOST02, DHCP service resilience and switch ACL testing. The current networking step is a read-only DNS inventory. [AD resilience](../01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time) · [Network status](../../docs/network.md#network-project-status)
 
 ---
 
 ## December 2026 Addendum — DHCPv4 Relay and Failover
 
-**Status:** DHCP service failover, recovery, and manual unicast renewal passed for both reserved clients. The temporary guest access and addressing changes were cleaned up. Switch startup persistence remains unverified.
+**Status:** DHCP service failover, recovery, and manual unicast renewal passed for both reserved clients. Temporary guest access and addressing changes were cleaned up. A saved SW01 export confirmed both test VLANs, SVIs, relay entries and host-port tags.
 
 ### Environment and configuration
 
@@ -580,6 +580,83 @@ The existing SSH sessions used the static guest addresses. Each guest had its re
 
 The test clients, secondary lease addresses, temporary host routes, and one-off root/password SSH listeners were removed. Both Hyper-V guest consoles remained available. Traffic between the static guest addresses passed again in both directions with two replies out of two and TTL 63. The lab-only ICMP rule on MGMT01 was disabled. FILE01 already used `Central Europe Standard Time`. Both packet capture sessions were stopped and their evidence retained.
 
-SW01 showed all four relay entries in its running configuration. The startup export was obtained separately. A complete comparison with the running configuration was unavailable, so the global Save action remains pending. Natural T1 timing, DNS resolution, ACL enforcement, a new unreserved client during outage, and physical-host resilience remain unverified.
+The SW01 running configuration showed all four relay entries. The subsequent startup export confirmed the four entries, VLAN 50/51, both SVI addresses, host-port tags and SSH disabled. Switch startup restore remains untested. Natural T1 timing, DNS resolution, DHCP under an active ACL, a new unreserved client during outage, and physical-host resilience remain unverified.
 
 Protocol and implementation context: [RFC 2131](https://datatracker.ietf.org/doc/html/rfc2131/), [Microsoft DHCP failover documentation](https://learn.microsoft.com/en-us/windows-server/networking/technologies/dhcp/dhcp-failover), and [Windows Packet Monitor](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/pktmon).
+
+---
+
+## December 2026 Addendum — LAB-NET-03 IP ACL Validation
+
+**Status:** Completed and validated on 4 December 2026. The test ACL, binding, and temporary TCP listeners were removed after successful rollback. DHCP behavior under the active ACL was not tested.
+
+### Scope and pre-check
+
+The test used the TP-Link JetStream T1600G-18TS V2 switch (`SW01`) at `192.168.1.17`. The ACL configuration and both port and VLAN binding tables were empty before the change. A pre-ACL backup was available. VLAN 50 and 51, their SVIs, and all four DHCP relay entries were present.
+
+The routed baseline passed in both directions between:
+
+- TEST-VM01 on HV-HOST01: `192.168.50.11/24`;
+- TEST-VM02 on HV-HOST02: `192.168.51.12/24`.
+
+Both local SVI gateways and the switch management interface remained reachable. An initial proposal omitted the ACL type and incorrectly selected MAC ACL `300`. The operator caught the mismatch, removed ACL `300`, and created the required **IP ACL `500`**, named `LAB-NET-03`.
+
+### ACL policy
+
+| Rule | Action and protocol | Source | Destination | Additional match |
+| --- | --- | --- | --- | --- |
+| `10` | Deny ICMP | `192.168.50.11/32` | `192.168.51.12/32` | ICMP traffic |
+| `15` | Deny TCP | `192.168.50.11/32` | `192.168.51.12/32` | Source port unchecked; destination port `8080`, mask `FFFF`; all TCP flags; logging disabled |
+| `20` | Permit Any / No Limit | Any | Any | Final allow rule |
+
+ACL `500` was bound only as **Ingress on VLAN 50**.
+
+### Layer 3 validation
+
+With rules 10 and 20 active, cross-VLAN ICMP failed in both directions with 100% packet loss. This was expected because the ingress rule blocks both the echo request originating in VLAN 50 and an echo reply sent by TEST-VM01 for a request originating in VLAN 51.
+
+The positive controls remained available:
+
+- both guests reached their local SVI gateway with 0% loss;
+- SW01 management remained reachable through VLAN 1.
+
+Removing the VLAN binding restored cross-VLAN ICMP.
+
+### Layer 4 validation
+
+TEST-VM02 used BusyBox 1.37.0 `/usr/bin/nc`; the `httpd` applet was unavailable. Two temporary listeners were started from the VM console as `root`:
+
+```sh
+nc -lk -p 8080 -s 192.168.51.12 -e /bin/cat &
+nc -lk -p 8081 -s 192.168.51.12 -e /bin/cat &
+```
+
+Repeated start attempts returned `Address in use`, while `netstat -lntp` confirmed the original listeners as PID `1856` on TCP 8080 and PID `1858` on TCP 8081. From TEST-VM01, both baseline probes were open:
+
+```sh
+nc -zv -w 3 192.168.51.12 8080
+nc -zv -w 3 192.168.51.12 8081
+```
+
+After rule 15 was added and ACL `500` was rebound to VLAN 50 ingress, TCP 8080 timed out while TCP 8081 remained open. ICMP to TEST-VM02 remained blocked, the VLAN 50 SVI remained reachable with 0% loss, and SW01 management remained available. This validated the rule order, the selective TCP destination-port match, and the final permit rule.
+
+### Rollback and cleanup
+
+The VLAN binding was removed first. Both TCP ports returned to open state, and cross-VLAN ICMP recovered without loss. The temporary listeners were then stopped:
+
+```sh
+kill 1856 1858
+netstat -lntp
+```
+
+The final listener table was empty. IP ACL `500` was deleted. The closing audit confirmed:
+
+- ACL Config empty;
+- VLAN Binding total `0`;
+- Port Binding total `0`;
+- VLAN 50 and 51 and both SVIs retained;
+- four DHCP relay entries retained;
+- bidirectional cross-VLAN ping restored;
+- no temporary TCP listeners.
+
+The test ACL and binding were removed from the running configuration. No global Save was performed during this exercise. DHCP under an active ACL remains **untested**.

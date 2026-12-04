@@ -156,7 +156,7 @@ The deployment and integration objectives are complete. `CLIENT01` is a working 
 
 The Windows installation ISO was removed from the virtual DVD drive and a clean-state checkpoint named `DomainJoined-Baseline` was created after validation.
 
-A Hyper-V checkpoint is a short-term lab rollback point, not a backup. Workstation security hardening will be documented separately, beginning with Windows LAPS.
+A Hyper-V checkpoint provides a short-term lab rollback point. The drive mapping later moved to the validated domain DFS path. Fresh sign-in through DC02 during a DC01 guest outage also passed. [DFS validation](../04-file-services/README.md) · [DC02 sign-in evidence](../01-active-directory/README.md#17-november-follow-up--dc02-tgt-and-recovery-evidence)
 
 ## Hyper-V Replica — Planned Failover and Failback
 
@@ -167,4 +167,37 @@ A disposable virtual machine moved to its replica host during a planned failover
 
 Two disposable guest files passed SHA-256 integrity checks after failback. The test files were removed and their absence was verified on the primary guest. Replication of the deletions was not independently verified.
 
-The exercise validated planned recovery for a single virtual machine. The next exercise is Unplanned Failover, with separate recovery-point and recovery-time evidence. Clustered high availability and physical-host outage remain outside the validated scope.
+The exercise validated planned recovery for a single virtual machine. The subsequent unplanned recovery exercise is documented below. Clustered high availability and physical-host outage remain open.
+
+## Hyper-V Replica — Unplanned Failover and Planned Failback
+
+**Validation date:** 1 December 2026
+
+**Status:** PASS for controlled recovery of `REPLICA-TEST01` and restoration of its original replication direction.
+
+The exercise simulated an outage of the disposable Alpine VM. Both physical hosts and both domain controllers remained running. The operator recovered the guest on `HV-HOST02`, completed failover, reversed replication to `HV-HOST01`, and performed a planned failback. Hyper-V event evidence included IDs `32308`, `32310`, `19080`, and `32305`.
+
+### Recovery measurements and data integrity
+
+| Check | Observed result |
+|---|---|
+| Recovery time | **6 min 12.57 s** from the simulated outage to the first confirmed guest network reachability, including manual operator response. |
+| Recovery point age | **3 min 24.66 s** at the simulated outage. The exercise deliberately suspended replication before writing marker B, so normal replication RPO remains unmeasured. |
+| Data integrity | Marker A had the same SHA-256 before the outage, after recovery, and after failback (`b76178d2ba1e6c05373bb00a897e801eafc2d21e108516f509676422bc1bcd04`). Marker B, written after suspension, was absent on recovery and after failback as expected. |
+| Network after failback | The original guest network identity was restored. Four gateway probes succeeded with 0% packet loss. |
+
+### Troubleshooting and final state
+
+- Reverse replication initially hit a VM-level `AllowedPrimaryServer` error. Applying the existing authorization entry for the incoming primary to the VM on the receiving host resolved it.
+- A transient `Get-VMReplication` error appeared immediately after the reverse operation. A later status query confirmed successful replication without rerunning the reverse operation.
+
+| Host | VM state | Replication mode | Replication state and health |
+|---|---|---|---|
+| `HV-HOST01` | Running | Primary | Replicating / Normal |
+| `HV-HOST02` | Off | Replica | Replicating / Normal |
+
+The original certificate-based replication direction from `HV-HOST01` to `HV-HOST02` was restored over HTTPS TCP 443. The final snapshot queries returned no snapshots.
+
+The operator explicitly confirmed cleanup of the test data on the restored primary guest. The exact cleanup time was not recorded, and deletion on the replica was not independently verified.
+
+Physical-host loss and clustered high availability remain open. The read-only Windows Server Failover Clustering readiness assessment is deferred.

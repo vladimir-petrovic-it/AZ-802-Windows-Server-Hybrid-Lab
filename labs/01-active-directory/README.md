@@ -852,7 +852,7 @@ The planned file server was deployed as `FILE01`, and its domain integration, Fi
 Remaining work:
 
 1. Implement the separate workstation security baseline lab, beginning with Windows LAPS.
-2. Continue the remaining AD resilience checks after the validated DC02 deployment: FSMO review and supported AD backup/restore. Fresh interactive sign-in during DC01 downtime was validated on 17 November.
+2. The DC02 sign-in, FSMO review and System State backup catalog are validated. Deferred AD recovery work includes a NAS copy and isolated restore. Branch-site scenarios remain open.
 3. Add independent backup/recovery evidence. FILE01 read-only negative, quota-exhaustion and ABE tests were completed on 11 October and are documented in [Lab 04](../04-file-services/README.md).
 
 The implemented FILE01 permission model is:
@@ -974,4 +974,30 @@ CLIENT01 (`PETROVIC\vladimir.petrovic`) reported `LOGONSERVER=\\DC02` and logon 
 
 CLIENT01 was subsequently changed to `Central Europe Standard Time` with `Set-TimeZone -Id "Central Europe Standard Time"`. Returned `Get-TimeZone` output confirmed Belgrade/UTC+01:00 and daylight-saving support; `Get-Date` displayed 17 November 23:07:57. The instructed elevation account was `PETROVIC\adm-wks-vpetrovic`; a fresh `whoami` for that elevation was not provided. The previous Pacific zone is the rollback value; rollback was not performed. No NTP configuration change was made by this command.
 
-**Cleanup and limits:** DC01 is Running, replication recovery is validated, and no temporary identities, routes or policies were introduced for this test. The time-zone correction is retained. FSMO review and supported AD restore remain open; physical-host HA is not established.
+**Cleanup and limits:** DC01 returned to Running and replication recovery passed. The time-zone correction is retained. Later read-only FSMO and backup checks are documented below. Physical-host HA and isolated AD restore remain open.
+
+### 29 November follow-up — FSMO role ownership
+
+The operator queried `DC01.ad.petrovicinfra.com` and `DC02.ad.petrovicinfra.com` separately using `Get-ADForest -Server` and `Get-ADDomain -Server`. The outputs agreed on the following role holders.
+
+| Scope | Operations master roles | Confirmed holder |
+|---|---|---|
+| Forest | Schema Master, Domain Naming Master | `DC01.ad.petrovicinfra.com` |
+| Domain | PDC Emulator, RID Master, Infrastructure Master | `DC01.ad.petrovicinfra.com` |
+
+**Result:** PASS for consistent FSMO ownership. These were read-only queries. Role transfer and seizure were outside the exercise.
+
+### 29 November follow-up — DC01 System State backup
+
+The operator approved one System State backup for DC01 on temporary Hyper-V storage while the NAS was unavailable. The backup destination was a dedicated 64 GB dynamically expanding VHDX on the HV-HOST01 data datastore. It was hot-added via the SCSI controller and initialized as a new GPT disk with an NTFS volume at `E:` inside DC01. Windows Server Backup installed successfully without requiring a restart.
+
+```powershell
+wbadmin start systemstatebackup -backupTarget:E: -quiet
+wbadmin get versions
+Get-WBSummary
+Get-WinEvent -LogName Microsoft-Windows-Backup -MaxEvents 4
+```
+
+The backup log recorded the start at 18:30:04 and successful completion at 19:20:29 local time (event IDs 1, 4 and 14). The catalog reported version `11/29/2026-17:30` on `E:` with System State available for recovery. Both backup result codes were 0. A direct replication check from MGMT01 returned 0/5 failures in both directions for both domain controllers.
+
+The backup VHDX remains attached and shares the physical datastore with DC01. Transfer to separate NAS storage and an isolated restore test are deferred.

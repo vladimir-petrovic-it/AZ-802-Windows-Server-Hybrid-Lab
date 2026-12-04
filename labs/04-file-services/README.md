@@ -473,4 +473,4 @@ The content read succeeded and the final cleanup check returned `False`.
 
 ## Next Step
 
-Proceed to the existing VPN01/NPS practical block, starting with an inventory and infrastructure prerequisite check. FILE01 read-only access, hard-quota exhaustion, ABE, DFS Namespace/GPP integration, and their cleanup are complete. The broader TrueNAS/storage and independent-backup work remains in the Project 06 roadmap.
+FILE01 read-only access, hard-quota exhaustion, ABE, DFS Namespace/GPP integration, and their cleanup are complete. The subsequent VPN01/NPS block passed in [Lab 02](../02-dns/README.md). TrueNAS integration is deferred and independent backup remains open in the [repository roadmap](../../README.md#repository-roadmap).

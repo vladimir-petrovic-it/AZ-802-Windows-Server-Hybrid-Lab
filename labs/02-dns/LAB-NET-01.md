@@ -3,7 +3,7 @@
 **Status:** Completed and validated on 29 November 2026.  
 **Scope:** SW01 commissioning, management of two standalone Hyper-V hosts from MGMT01, and a cross-host Layer 2 VLAN test.
 
-See the [network architecture, IP plan and port map](../../docs/network.md) for the current topology and VLAN membership.
+This report preserves the 29 November Layer 2 topology. The current routed topology and VLAN membership are documented in the [network architecture](../../docs/network.md).
 
 ## Implemented — SW01 Baseline
 
@@ -121,7 +121,7 @@ Get-VMNetworkAdapterVlan -VMName 'TEST-VM02'
 ## Limits and Next Steps
 
 - This validation covers the two hosts and their guest-to-guest Layer 2 path. RSTP convergence, a deliberately induced loop, storm-threshold enforcement and SNTP failover were outside the test scope.
-- Inter-VLAN routing is the next networking lab. ACL policy and its allow/deny tests follow. Switch restore, startup-state verification, and management-plane hardening checks remain open.
+- Inter-VLAN routing, saved startup configuration and ACL behavior were validated in later labs. Switch restore and wider management-plane hardening checks remain open. [Current network status](../../docs/network.md#network-project-status)
 - The results were transcribed from the 29 November lab record and operator confirmation. Original screenshots were unavailable for attachment. This repository excludes credentials and the raw switch backup.
 
 ## References

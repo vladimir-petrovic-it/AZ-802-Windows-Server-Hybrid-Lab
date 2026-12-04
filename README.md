@@ -6,85 +6,67 @@ The repository is aligned with AZ-802 subject areas, but it is designed as a pro
 
 ## Current Status
 
-**29 November 2026 — LAB-NET-01 completed.** SW01 is commissioned and MGMT01 manages both standalone Hyper-V hosts. Cross-host VLAN 50 ICMP and ARP, VLAN 51 isolation, and recovery on VLAN 50 were validated. See the [lab report](labs/02-dns/LAB-NET-01.md) and [current network architecture](docs/network.md).
+**4 December 2026 — Network ACL validation complete.** LAB-NET-03 verified ICMP and selective TCP filtering on VLAN 50 ingress. Rollback restored traffic and removed the test ACL, its binding and temporary listeners. Inter-VLAN routing, startup readback and DHCP service failover for both reserved test clients also passed. DHCP with an active ACL remains untested. [Network architecture and evidence](docs/network.md)
+
+**1 December 2026 — VM recovery validated.** The disposable Hyper-V Replica guest passed planned and controlled unplanned recovery. Both domain controllers agreed on FSMO ownership, and DC01 System State backup and catalog validation passed on 29 November. [Replica evidence](labs/05-hyper-v/README.md#hyper-v-replica--unplanned-failover-and-planned-failback) · [AD recovery evidence](labs/01-active-directory/README.md#29-november-follow-up--dc01-system-state-backup)
 
 The core infrastructure milestone was completed on 4 October 2026. The `FILE01` file-services foundation was completed and validated on 6 October 2026; read-only positive/negative access, hard-quota exhaustion, ABE, and cleanup were validated on 11 October, followed by DFS Namespace/GPP integration and cleanup on 12 October. The `CLIENT01` Windows 11 Enterprise deployment and domain-integration lab was completed and validated on 10 October 2026. The Lab 03 Group Policy practical block was completed and validated on 11 October 2026, including positive and negative tests and cleanup. The `VPN01` RRAS/SSTP and NPS block was completed and validated on 14 October 2026 with positive and negative NPS authorization, certificate trust, routed SMB proof, and cleanup of the temporary test route and session.
 
 | Component | Current state |
 |---|---|
-| `HV-HOST01` | Windows Server 2025 Datacenter Core; Hyper-V, Windows Admin Center gateway, and Server Core App Compatibility installed |
+| `HV-HOST01` | Windows Server 2025 Datacenter Core with 20 GB RAM, Hyper-V, Windows Admin Center gateway, and Server Core App Compatibility |
 | Host storage | Kingston A400 120 GB for `C:`; WD SN720 512 GB as `V:` ReFS datastore labelled `HyperV-VMs` |
-| `SW01` | TP-Link JetStream T1600G-18TS V2.0 at `192.168.1.17` with VLAN 1 management and tagged VLAN 50 lab traffic |
-| Virtual networking | External Hyper-V switch `vSwitch-External`; host management address `192.168.1.10` |
-| `DC01` | Windows Server 2025 Standard Core; AD DS, DNS, GC/KDC and PDC Emulator; `192.168.1.11`; external reliable NTP |
+| `SW01` | TP-Link JetStream T1600G-18TS V2.0 at `192.168.1.17`, VLAN 1 management, routed VLAN 50/51 SVIs and four DHCP relay entries |
+| Virtual networking | External Hyper-V switch `vSwitch-External` on each standalone host, VLAN 50 on both host uplinks and VLAN 51 on the HOST02 uplink |
+| `DC01` | Windows Server 2025 Standard Core, AD DS/DNS/GC/KDC, all five FSMO roles, external reliable NTP and a validated System State backup catalog |
 | `HV-HOST02` | Windows Server 2025 Core and Hyper-V; `192.168.1.15`; hosts DC02; OS-visible RAM 7.84 GB; inventory complete; driver hardening remains open |
 | `DC02` | Windows Server 2025 Standard Core; additional writable AD DS/DNS/GC/KDC; `192.168.1.16`; domain time hierarchy |
 | Directory | Forest/domain `ad.petrovicinfra.com`; NetBIOS name `PETROVIC` |
-| `MGMT01` | Windows Server 2025 Standard Desktop Experience; domain joined; RSAT and RDP; `192.168.1.13` |
-| `FILE01` | Domain-joined file server in the File Servers OU; `192.168.1.12`; dedicated 40 GB dynamic data VHDX; NTFS `D:` volume labelled `Data` |
+| `MGMT01` | Domain-joined Windows Server 2025 management server with RSAT, RDP, and Windows DHCP at `192.168.1.13` |
+| `FILE01` | Domain-joined file server and Windows DHCP partner at `192.168.1.12`, with a dedicated 40 GB dynamic data VHDX on NTFS `D:` |
 | `VPN01` | Windows Server 2025 Standard Desktop Experience; `192.168.1.14`; RRAS/SSTP + NPS; domain joined in Member Servers OU |
 | `CLIENT01` | Windows 11 Enterprise workstation; `192.168.1.20`; Secure Boot and vTPM; joined to the Standard workstation OU; domain logon, Kerberos, GPO, RDP, file mapping, and SSTP VPN client validation completed |
 | Identity | Dedicated standard and privileged accounts, structured OUs, Global and Domain Local security groups; `GG-VPN-Users` controls VPN authorization |
 | File services | `\\FILE01\IT`; AGDLP-controlled SMB/NTFS access with RO validation; ABE; FSRM hard-quota exhaustion and screening; VSS restore; Domain V2 DFS Namespace; GPP `I:` → `\\ad.petrovicinfra.com\Shares\IT` |
 | Remote access | SSTP on `VPN01`; NPS/RADIUS policy grants `vladimir.petrovic` and denies non-members; routed SMB validation through the VPN completed |
 | Policy | Domain password/lockout policy, server/user baselines, and `GPO-DriveMap-IT` tested successfully |
+| DHCP failover | MGMT01 and FILE01 on HV-HOST01, 50/50 load balance, two relayed VLAN scopes with one reservation each |
+| `REPLICA-TEST01` | Restored to Running/Primary on HV-HOST01, Off/Replica on HV-HOST02, normal certificate-based replication |
 
 Detailed implementation and validation notes are in:
 
 - [Lab 01: Core Infrastructure Foundation](labs/01-active-directory/README.md)
-- [Lab 02: Network Services — RRAS VPN and NPS](labs/02-dns/README.md)
+- [Lab 02: Network Services — VPN, DHCP and IP ACL](labs/02-dns/README.md)
 - [LAB-NET-01: SW01 Baseline and 802.1Q Hyper-V Integration](labs/02-dns/LAB-NET-01.md)
 - [Lab 03: Group Policy](labs/03-group-policy/README.md)
 - [Lab 04: FILE01 File Services](labs/04-file-services/README.md)
-- [Lab 05: CLIENT01 Windows 11 Enterprise Domain Integration](labs/05-hyper-v/README.md)
+- [Lab 05: CLIENT01 Domain Integration and Hyper-V Replica](labs/05-hyper-v/README.md)
 
-## Architecture — November 2026 Two-Host Network
+## Architecture — Current Two-Host Network
 
-SW01 connects both standalone Hyper-V hosts through their external vSwitch uplinks. Port `1/0/1` serves HV-HOST02 and `1/0/2` serves HV-HOST01. VLAN 1 carries the existing LAN. Tagged VLAN 50 carries the Alpine test traffic between the two hosts. The [network topology, IP plan and SW01 port map](docs/network.md) document the current layout.
-
-## Architecture — October 2026 HOST01 Foundation
-
-This diagram preserves the original HOST01 foundation. The [November two-host milestone](labs/01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time) documents the current DC01/DC02 topology.
+SW01 links both standalone Hyper-V hosts. Port `1/0/1` serves HV-HOST02 and `1/0/2` serves HV-HOST01. VLAN 1 carries infrastructure and management traffic. The Alpine guests use VLAN 50 on HV-HOST01 and VLAN 51 on HV-HOST02. SW01 routes between their subnets and relays DHCP to both Windows partners. [Topology diagram, address plan and switch ports](docs/network.md)
 
 ```mermaid
 flowchart TB
-    MAC["MacBook<br/>Browser and RDP client"]
-    ROUTER["LAN Gateway<br/>192.168.1.1"]
-
-    subgraph HOST["HV-HOST01 - 192.168.1.10"]
-        OS["Windows Server 2025 Datacenter Core<br/>Hyper-V + WAC Gateway<br/>App Compatibility / Explorer"]
-        STORAGE["C: Kingston A400 120 GB - Host OS<br/>V: WD SN720 512 GB ReFS - HyperV-VMs"]
-        VSW["vSwitch-External"]
-
-        subgraph VMS["Generation 2 virtual machines"]
-            DC["DC01 - 192.168.1.11<br/>Windows Server 2025 Standard Core<br/>AD DS + DNS"]
-            MGMT["MGMT01 - 192.168.1.13<br/>Windows Server 2025 Standard Desktop<br/>RSAT + RDP"]
-            FS["FILE01 - 192.168.1.12<br/>File Server + FSRM + DFS Namespaces<br/>D: Data / \\FILE01\IT"]
-            VPN["VPN01 - 192.168.1.14<br/>Windows Server 2025 Standard Desktop<br/>RRAS SSTP + NPS"]
-            CLIENT["CLIENT01 - 192.168.1.20<br/>Windows 11 Enterprise<br/>Secure Boot + vTPM"]
-        end
-    end
-
-    MAC -->|"HTTPS / Windows Admin Center"| OS
-    MAC -->|"RDP"| MGMT
-    ROUTER --- VSW
-    OS --- STORAGE
-    OS --- VSW
-    VSW --- DC
-    VSW --- MGMT
-    VSW --- FS
-    VSW --- VPN
-    VSW --- CLIENT
-    MGMT -->|"ADUC / GPMC / DNS Manager / PowerShell"| DC
-    DC -->|"AD DS, DNS and Group Policy"| MGMT
-    DC -->|"AD DS, DNS and Group Policy"| FS
-    DC -->|"AD DS, DNS, NPS authorization"| VPN
-    DC -->|"AD DS, DNS, Kerberos and Group Policy"| CLIENT
-    MGMT -->|"RSAT / GPMC / SMB administration"| FS
-    CLIENT -->|"I: / domain-based DFS UNC / SMB"| FS
-    CLIENT -->|"SSTP / TCP 443"| VPN
-    VPN -->|"Routed internal access"| FS
+    LAN["Lab LAN gateway"] --- SW["SW01 · VLAN 1 and routed VLAN 50/51"]
+    SW --- H1["HV-HOST01 · Hyper-V and WAC"]
+    SW --- H2["HV-HOST02 · Hyper-V"]
+    H1 --- DC1["DC01 · AD DS, DNS and FSMO"]
+    H2 --- DC2["DC02 · AD DS and DNS"]
+    DC1 <-->|"AD and DNS replication"| DC2
+    H1 --- M["MGMT01 · RSAT and DHCP"]
+    H1 --- F["FILE01 · SMB, DFS and DHCP"]
+    H1 --- V["VPN01 · RRAS/SSTP and NPS"]
+    H1 --- C["CLIENT01 · Windows 11"]
+    M <-->|"DHCP service failover"| F
+    C -->|"DFS access"| F
+    C -->|"SSTP"| V
+    H1 --- RP["REPLICA-TEST01 · Primary"]
+    H2 --- RR["REPLICA-TEST01 · Replica"]
+    RP -.->|"Hyper-V Replica"| RR
 ```
+
+The original single-host setup and build evidence remain in the [Lab 01 foundation](labs/01-active-directory/README.md#architecture).
 
 ## Implemented Identity and Policy Model
 
@@ -130,7 +112,8 @@ The built-in domain Administrator is retained as a recovery account rather than 
 - DC01 acts as PDC Emulator and reliable NTP client of `time.cloudflare.com` / `time.windows.com` (Stratum 4). DC02 follows the domain `NT5DS` time hierarchy via DC01 (Stratum 5); both use the Central Europe time zone.
 - On 17 November, a full sign-out and new interactive sign-in on CLIENT01 while DC01 was Off succeeded: the standard user received a fresh initial TGT from DC02. DC01 was returned to Running and replication again showed **0/5 failures**. CLIENT01's time zone was corrected to `Central Europe Standard Time`.
 - HOST02 inventory is complete: 7.84 GB OS-visible RAM, one reported 8 GB module and two SMBIOS memory slots; DC02 has 2 vCPU, Dynamic Memory 1/2/3 GB and a 60 GB dynamic VHDX (14.94 GB file size at collection time). Test Mode is enabled and physical Secure Boot is disabled.
-- **Limits:** full physical-host loss, AD workload replication via Hyper-V Replica, WSFC, FSMO reassignment and supported AD backup/restore remain open in Project 02. HOST02 custom-signed I219-V driver hardening and the cause of the unreported second memory module remain unresolved.
+- Both DCs reported all five FSMO roles on DC01. DC01 System State backup and catalog validation passed on 29 November. The staging VHDX shares the DC01 physical datastore. NAS transfer and isolated restore are deferred.
+- Physical-host outage, FSMO reassignment, AD workload replication and WSFC remain open. HOST02 driver hardening and the cause of the unreported second memory module also remain open.
 - Detailed validated steps, incidents and rollback context: [Lab 01 — November Addendum](labs/01-active-directory/README.md#november-2026-addendum--second-dc-ad-resilience-and-windows-time).
 
 ## Validated Outcomes
@@ -168,19 +151,23 @@ The built-in domain Administrator is retained as a recovery account rather than 
 
 ## Repository Roadmap
 
-The [networking lab series](docs/network.md#network-project-status) is **1 of 7 labs complete (14%)**. LAB-NET-01 is validated. Inter-VLAN routing and ACL validation are planned.
+The networking series has completed **3 of 7 numbered labs (43%)**. [Networking status table](docs/network.md#network-project-status)
 
 | Area | Status | Next evidence |
 |---|---|---|
-| Core AD domain and CLIENT01 integration | Completed and validated | DC02, replication, DNS redundancy and guest-level failover validated; continue the remaining Project 02 recovery checks |
-| Group Policy — Lab 03 | Practical block completed and validated; cleanup confirmed | Preserve the documented scope and filtering behavior in later regression tests |
-| File services | `FILE01` foundation, RO/quota/ABE, DFS Namespace/GPP, and cleanup completed and validated | TrueNAS, storage integration, and independent backup remain planned; DFS Replication and HA have not been implemented |
-| AD resilience and recovery — Project 02 | In progress; DC02, DNS redundancy, guest-level failover/recovery, replication and time hierarchy tested | Fresh interactive sign-in during DC01 downtime validated on 17 November; FSMO review, site scenarios and supported AD backup/restore remain open |
-| Hyper-V operations | In progress; `CLIENT01`, `VPN01` and `DC02` deployments validated | [Planned Replica failover, reverse replication and failback validated](labs/05-hyper-v/README.md#hyper-v-replica--planned-failover-and-failback). Unplanned Failover is next. Export/import and repeatable inventory remain open. |
-| Network services and VPN | RRAS/SSTP + NPS block completed and validated | DHCP remains planned; external-router/public-client validation remains separate |
-| Security and monitoring | Planned | LAPS, Defender, auditing, Zabbix, and incident exercises |
-| Hybrid integration | Planned | Azure Arc and controlled Azure services within budget |
-| Backup and disaster recovery | Planned | Measured file, directory, and service restoration |
+| Core AD domain and CLIENT01 integration | Completed and validated | Project 02 tracks resilience and recovery |
+| Group Policy — Lab 03 | Practical block and cleanup validated | Regression checks when policy changes |
+| AD resilience and recovery — Project 02 | DC02, DNS, replication, guest outage sign-in, time, FSMO ownership and DC01 System State backup catalog validated | NAS copy and isolated restore deferred. Site scenarios open |
+| Network services and VPN — Project 03 | LAB-NET-01/02/03, scoped DHCP service resilience and VPN/NPS validation complete | Read-only DNS inventory. DHCP under an active ACL and external VPN remain untested |
+| Hybrid management — Project 04 | Local WAC and RSAT management validated | JEA and Azure Arc |
+| Hyper-V operations — Project 05 | Guest deployment and planned and unplanned Replica recovery validated | Export/import, repeatable inventory, independent restore and physical-host outage |
+| File services and TrueNAS — Project 06 | FILE01 access, quota, ABE, VSS, DFS Namespace, drive mapping and cleanup validated | TrueNAS deferred. Independent backup and file services HA remain open |
+| Windows and AD hardening — Project 07 | Dedicated CLIENT01 workstation administration validated | Broader LAPS, Defender, auditing and HOST02 driver work |
+| Hybrid identity — Project 08 | Planned | Directory integration |
+| Monitoring — Project 09 | Planned | Zabbix monitoring and incident evidence |
+| Failover clustering — Project 10 | Deferred | Read-only readiness before cluster validation |
+| Backup and recovery — Project 11 | Planned | Measured independent file, directory and service restores |
+| Final incident — Project 12 | Planned | Cross-service troubleshooting and recovery evidence |
 
 ## Documentation Standards
 
@@ -192,7 +179,5 @@ The [networking lab series](docs/network.md#network-project-status) is **1 of 7 
 
 ## Next Step
 
-For the networking series, proceed with the inter-VLAN routing lab, followed by ACL policy and validation.
-
-Continue Project 02 with read-only FSMO role review, followed by supported System State/AD recovery and site scenarios. HOST02 inventory and fresh interactive sign-in during DC01 downtime are complete. Review Test Mode/Secure Boot remediation separately. Full physical-host loss and WSFC remain open. The next Project 05 exercise is Hyper-V Replica Unplanned Failover. DHCP and the broader security, monitoring and storage work remain separate roadmap items. The completed FILE01 RO/quota/ABE, DFS, Group Policy and VPN tests remain closed.
+Start Project 03 DNS with a read-only inventory of existing AD-integrated zones, records, forwarders and client DNS paths. Use the inventory to choose a controlled DNS scenario. NAS transfer, isolated AD restore and WSFC readiness are deferred.
 
