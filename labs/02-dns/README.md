@@ -4,6 +4,8 @@
 
 **Status:** Completed and validated
 
+[Advanced DNS implementation and evidence](#december-2026-addendum--advanced-dns)
+
 **Related areas:** Windows Server networking, RRAS, SSTP VPN, Network Policy Server (NPS), RADIUS, Active Directory authorization, certificates, routing, and troubleshooting
 
 ## Objective
@@ -660,3 +662,178 @@ The final listener table was empty. IP ACL `500` was deleted. The closing audit 
 - no temporary TCP listeners.
 
 The test ACL and binding were removed from the running configuration. No global Save was performed during this exercise. DHCP under an active ACL remains **untested**.
+
+## December 2026 Addendum — Advanced DNS
+
+**Date performed:** 8–9 December 2026
+
+**Status:** Completed and validated in the scope below
+
+### Objectives and architecture
+
+Audit the existing Windows Server 2025 DNS service, add reverse lookup for the infrastructure LAN, prove upstream query routing, and exercise DNS policies and DNSSEC with disposable zones. MGMT01 was the RSAT administration and primary test station. DC01 handled the capture and hosted both file-backed test zones. DC02 served as the second AD-integrated DNS target. CLIENT01 provided a separate source address for the policy test.
+
+```mermaid
+flowchart TB
+    M["MGMT01 and CLIENT01"]
+    D1["DC01 · AD DS and DNS"]
+    D2["DC02 · AD DS and DNS"]
+    A["AD-integrated zone data"]
+    M -->|DNS queries| D1
+    M -->|Direct validation queries| D2
+    D1 <-->|AD replication| D2
+    D1 --- A
+    D2 --- A
+```
+
+### Inventory and permanent reverse DNS
+
+The read-only baseline checked zones and A records, forwarders, zone aging, server scavenging and AD replication. The five starting zones were `ad.example.test`, `_msdcs.ad.example.test` and the built-in reverse zones `0.in-addr.arpa`, `127.in-addr.arpa` and `255.in-addr.arpa`. A-record data agreed across the DCs. Record timestamps could differ while the address data and replication checks agreed. Aging was disabled on the checked forward zone, with seven-day no-refresh and refresh intervals. Server scavenging was disabled with a zero interval.
+
+Representative commands from MGMT01 with DNS administration rights. The domain and management subnet in the command examples use documentation values.
+
+```powershell
+foreach ($DC in 'DC01', 'DC02') {
+    Get-DnsServerZone -ComputerName $DC
+    Get-DnsServerResourceRecord -ComputerName $DC -ZoneName 'ad.example.test' -RRType A
+    Get-DnsServerForwarder -ComputerName $DC
+    Get-DnsServerZoneAging -ComputerName $DC -Name 'ad.example.test'
+    Get-DnsServerScavenging -ComputerName $DC
+}
+repadmin /replsummary
+```
+
+The infrastructure subnet lacked a reverse zone. DC01 created `100.51.198.in-addr.arpa` as an AD-integrated primary zone with Domain replication scope and secure dynamic updates. Eight infrastructure PTRs were added explicitly as static records. The following commands show the zone creation and one recorded PTR:
+
+```powershell
+Add-DnsServerPrimaryZone -ComputerName DC01 -NetworkId '198.51.100.0/24' `
+    -ReplicationScope Domain -DynamicUpdate Secure
+Add-DnsServerResourceRecordPtr -ComputerName DC01 -ZoneName '100.51.198.in-addr.arpa' `
+    -Name '12' -PtrDomainName 'FILE01.ad.example.test.'
+```
+
+| Reverse owner | Target hostname under the example domain |
+|---|---|
+| `10` | HV-HOST01 |
+| `11` | DC01 |
+| `12` | FILE01 |
+| `13` | MGMT01 |
+| `14` | VPN01 |
+| `15` | HV-HOST02 |
+| `16` | DC02 |
+| `20` | CLIENT01 |
+
+The first direct FILE01 PTR query returned an answer from DC01 and NXDOMAIN from DC02. A later check found the same static PTR on both servers. The full validation queried each owner directly against both DNS servers and returned **16 of 16 expected PTR answers**. The zone and records remain in service.
+
+### Default and conditional forwarding
+
+External name resolution succeeded. To identify the upstream actually used, Packet Monitor captured DNS traffic on DC01 while MGMT01 made direct queries. Randomized labels reduced the chance of measuring a cached answer. A previously unseen name can return NXDOMAIN and still provide valid evidence of upstream routing. The successful resolution check and the wire-level path check measured different outcomes.
+
+```powershell
+# Run on DC01 in an elevated administrative session.
+pktmon filter add AZ802-DNS -p 53
+pktmon start --capture --comp nics --pkt-size 0
+# Send the test queries from MGMT01 while capture is running.
+pktmon stop
+```
+
+The default IPv4 path observed on the wire was MGMT01 → DC01 → the existing router forwarder on port 53. Both DNS servers retained the existing IPv4 and link-local IPv6 forwarder entries, the three-second timeout, and the root-hint fallback setting.
+
+```powershell
+# Run from MGMT01 against DC01.
+Add-DnsServerConditionalForwarderZone -ComputerName DC01 -Name 'example.net' `
+    -MasterServers 1.1.1.1 -ReplicationScope Domain
+```
+
+Both DCs loaded the AD-integrated, Domain-scope conditional forwarder. Direct UDP and TCP queries for `example.net` returned A answers from each server. The DC01 capture then distinguished these paths:
+
+```mermaid
+flowchart TB
+    M["MGMT01 query"] --> D["DC01"]
+    D -->|Default · example.com| R["Existing router forwarder · port 53"]
+    D -->|Conditional · example.net| C["1.1.1.1 · port 53"]
+```
+
+| Observed traffic | Capture evidence summary |
+|---|---|
+| Client leg | MGMT01 sent a DNS query to DC01 |
+| Default upstream | DC01 sent a DNS query to the router on port `53` |
+| Conditional upstream | DC01 sent a DNS query to `1.1.1.1:53` |
+
+After the test forwarder was removed from DC01, DC02 still displayed `example.net`. A directory query found the forwarder object absent from AD. From MGMT01, `dnscmd DC02 /zoneupdatefromds example.net` refreshed the DNS service view. A subsequent zone inventory confirmed removal on both DCs. Packet Monitor was stopped and its filter list was cleared. The packet-level comparison was performed on DC01.
+
+### DNS Query Resolution Policies
+
+DC01 initially rejected the file-backed zone `policy-test.example` through both `Add-DnsServerPrimaryZone` and `dnscmd localhost /zoneadd`, with Win32 `ERROR_INVALID_NAME 123 (0x7B)`. The DNS directory existed, and the attempted zone and zone file were absent. Creating the file-backed `policytest.test` zone with its corresponding filename succeeded. The reason the first name was rejected remains undetermined.
+
+In the elevated DC01 session, the default scope was assigned `192.0.2.20` and the Management scope `192.0.2.10` for the same `app` record. `AZ802-MGMT01` contained only the MGMT01 source address as a `/32`. The zone-level policy used `ALLOW` and selected the Management scope on that subnet match.
+
+```powershell
+Add-DnsServerZoneScope -ZoneName 'policytest.test' -Name 'Management'
+Add-DnsServerClientSubnet -Name 'AZ802-MGMT01' -IPv4Subnet '198.51.100.13/32' -PassThru
+Add-DnsServerResourceRecordA -ZoneName 'policytest.test' -Name 'app' -IPv4Address '192.0.2.20'
+Add-DnsServerResourceRecordA -ZoneName 'policytest.test' -ZoneScope 'Management' `
+    -Name 'app' -IPv4Address '192.0.2.10'
+Add-DnsServerQueryResolutionPolicy -Name 'AZ802-ManagementPolicy' -Action ALLOW `
+    -ClientSubnet 'EQ,AZ802-MGMT01' -ZoneScope 'Management,1' -ZoneName 'policytest.test'
+```
+
+```mermaid
+flowchart TB
+    M["MGMT01"] --> D["DC01 · app.policytest.test"]
+    C["CLIENT01"] --> D
+    D -->|Source matches policy| P["Management scope · 192.0.2.10"]
+    D -->|Default scope| A["192.0.2.20"]
+```
+
+Identical direct A queries for `app.policytest.test.` against DC01 returned **192.0.2.10** from MGMT01 and **192.0.2.20** from CLIENT01. The policy, client subnet, custom scope, zone and residual test files were removed and checked.
+
+### DNSSEC signing and unsigning
+
+A read-only inventory on both DCs showed DNSSEC enabled and the existing zones unsigned. On DC01, the isolated file-backed zone `dnssectest.test` started with NS, SOA and `app` A records. Signing with Windows DNS defaults produced RSA-SHA256 keys with rollover enabled and `StoreKeysInAD=False`. The KSK was 2048 bits and the ZSK was 1024 bits. DC01 was the Key Master and the zone used NSEC3 for authenticated denial of existence.
+
+```powershell
+Invoke-DnsServerZoneSign -ComputerName DC01 -ZoneName 'dnssectest.test' -SignWithDefault
+Get-DnsServerSigningKey -ComputerName DC01 -ZoneName 'dnssectest.test'
+Get-DnsServerDnsSecZoneSetting -ComputerName DC01 -ZoneName 'dnssectest.test'
+Resolve-DnsName 'dnssectest.test.' -Server DC01 -Type DNSKEY -DnsOnly -DnssecOk
+Resolve-DnsName 'app.dnssectest.test.' -Server DC01 -Type A -DnsOnly -DnssecOk
+Invoke-DnsServerZoneUnsign -ComputerName DC01 -ZoneName 'dnssectest.test'
+```
+
+| Record type | After signing | After unsigning |
+|---|---:|---:|
+| RRSIG | 8 | 0 |
+| DNSKEY | 4 | 0 |
+| NSEC3 | 2 | 0 |
+| NSEC3PARAM | 1 | 0 |
+| NS | 1 | 1 |
+| SOA | 1 | 1 |
+| A | 1 | 1 |
+| **Total** | **18** | **3** |
+
+The DNSKEY query returned key records. A DNSSEC-aware query for the A record returned `192.0.2.10` and an RRSIG covering A. After unsigning, DNS resolution still returned the A record. Signing key objects were still visible in the signing-key inventory at that point.
+
+```mermaid
+flowchart TB
+    A["Unsigned test zone · 3 records"] -->|Sign with defaults| B["Signed zone · 18 records"]
+    B -->|DNSSEC-aware queries| C["DNSKEY and RRSIG observed"]
+    C -->|Unsign| D["A still resolves · 3 records"]
+    D -->|Remove test zone| E["Zone and zone file absent"]
+```
+
+The test zone and its zone file were subsequently removed. The lab used disposable zones and documentation-range A records. Existing AD zones remained unsigned. The observed key lengths describe the Windows defaults used in this lab. Production DNSSEC planning also requires an independent validator, trust-chain and rollover checks, and separate verification of key retirement. This exercise demonstrated signing, response delivery and unsigning. Cryptographic chain validation and final key-store deletion remained open.
+
+### Final validation and lessons learned
+
+| Check | Result |
+|---|---|
+| AD replication, 9 December at 12:10 local time | DC01 and DC02 each reported **0/5** errors |
+| Zone count and retained infrastructure | **7 per DC**. Both AD forward zones, three built-in reverse zones, the new infrastructure reverse zone with eight PTRs, and the system `TrustAnchors` zone |
+| `TrustAnchors` | AD-integrated, with Forest scope observed on DC01. Both DCs returned only NS and SOA. No test DNSKEY or DS records remained. The system zone was retained |
+| DNS test objects | `example.net`, `policytest.test` and `dnssectest.test` removed. Default forwarders unchanged and existing AD zones unsigned |
+| Packet Monitor | No active capture and no configured filters |
+
+Comparing direct DNS answers from both DCs helped identify when a newly replicated record became available. Comparing AD object state with the DNS service view isolated stale conditional-forwarder state. The packet capture demonstrated which forwarder received the upstream query. DNSKEY and RRSIG responses established record delivery for the signed zone.
+
+The remaining validation includes packet-level forwarding on DC02, root-hints fallback, independent DNSSEC cryptographic and chain-of-trust verification, and final signing-key removal from the cryptographic store. Raw packet captures, resolver transaction payloads, key material, privileged account names and public home IP information are excluded from this addendum.
