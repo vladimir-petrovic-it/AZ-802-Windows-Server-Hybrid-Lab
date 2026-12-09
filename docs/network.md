@@ -70,6 +70,6 @@ PVID 1 classifies untagged ingress on the host-facing ports. The saved export co
 | [LAB-NET-02](../labs/02-dns/README.md#december-2026-addendum--dhcpv4-relay-and-failover) | PASS | Bidirectional inter-VLAN routing through local SVIs, traceroute and gateway ARP. Saved switch configuration later verified. |
 | [LAB-NET-03](../labs/02-dns/README.md#december-2026-addendum--lab-net-03-ip-acl-validation) | PASS | VLAN 50 ingress IP ACL blocked ICMP and TCP 8080 between the two guests. TCP 8081, local gateways and management stayed available. Rollback restored traffic and removed ACL, bindings and listeners. |
 | [Windows DHCP service resilience](../labs/02-dns/README.md#december-2026-addendum--dhcpv4-relay-and-failover) | PASS for both reserved clients | Service outage, recovery and manual unicast renewal. DHCP under an active ACL remains untested. |
-| Advanced DNS | Next | Read-only inventory of zones, records, forwarders and client DNS paths. |
+| [Advanced DNS](../labs/02-dns/README.md#december-2026-addendum--advanced-dns) | PASS in the tested scope | AD-integrated reverse DNS, 16 PTR answers, DC01 forwarding captures, client-based query policy, DNSSEC sign/unsign and cleanup. |
 
 **Networking roadmap progress: 3 of 7 numbered labs complete (43%, rounded).** The [repository roadmap](../README.md#repository-roadmap) tracks the broader Windows Server and hybrid work.
