@@ -6,6 +6,8 @@ The repository is aligned with AZ-802 subject areas, but it is designed as a pro
 
 ## Current Status
 
+**9 December 2026 — Advanced DNS validated.** The AD-integrated reverse zone and eight static PTR records are in service. Forwarding was verified on the wire, and the temporary conditional forwarder, query policy and DNSSEC test zones were exercised and removed. Both DCs closed with zero AD replication errors. [Advanced DNS implementation and evidence](labs/02-dns/README.md#december-2026-addendum--advanced-dns)
+
 **4 December 2026 — Network ACL validation complete.** LAB-NET-03 verified ICMP and selective TCP filtering on VLAN 50 ingress. Rollback restored traffic and removed the test ACL, its binding and temporary listeners. Inter-VLAN routing, startup readback and DHCP service failover for both reserved test clients also passed. DHCP with an active ACL remains untested. [Network architecture and evidence](docs/network.md)
 
 **1 December 2026 — VM recovery validated.** The disposable Hyper-V Replica guest passed planned and controlled unplanned recovery. Both domain controllers agreed on FSMO ownership, and DC01 System State backup and catalog validation passed on 29 November. [Replica evidence](labs/05-hyper-v/README.md#hyper-v-replica--unplanned-failover-and-planned-failback) · [AD recovery evidence](labs/01-active-directory/README.md#29-november-follow-up--dc01-system-state-backup)
@@ -36,7 +38,7 @@ The core infrastructure milestone was completed on 4 October 2026. The `FILE01` 
 Detailed implementation and validation notes are in:
 
 - [Lab 01: Core Infrastructure Foundation](labs/01-active-directory/README.md)
-- [Lab 02: Network Services — VPN, DHCP and IP ACL](labs/02-dns/README.md)
+- [Lab 02: Network Services — VPN, DHCP, IP ACL and DNS](labs/02-dns/README.md)
 - [LAB-NET-01: SW01 Baseline and 802.1Q Hyper-V Integration](labs/02-dns/LAB-NET-01.md)
 - [Lab 03: Group Policy](labs/03-group-policy/README.md)
 - [Lab 04: FILE01 File Services](labs/04-file-services/README.md)
@@ -158,7 +160,7 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 | Core AD domain and CLIENT01 integration | Completed and validated | Project 02 tracks resilience and recovery |
 | Group Policy — Lab 03 | Practical block and cleanup validated | Regression checks when policy changes |
 | AD resilience and recovery — Project 02 | DC02, DNS, replication, guest outage sign-in, time, FSMO ownership and DC01 System State backup catalog validated | NAS copy and isolated restore deferred. Site scenarios open |
-| Network services and VPN — Project 03 | LAB-NET-01/02/03, scoped DHCP service resilience and VPN/NPS validation complete | Read-only DNS inventory. DHCP under an active ACL and external VPN remain untested |
+| Network services and VPN — Project 03 | LAB-NET-01/02/03, scoped DHCP service resilience, VPN/NPS and Advanced DNS validated | External SSTP path pre-check. DHCP under an active ACL and the remaining DNS validation are open |
 | Hybrid management — Project 04 | Local WAC and RSAT management validated | JEA and Azure Arc |
 | Hyper-V operations — Project 05 | Guest deployment and planned and unplanned Replica recovery validated | Export/import, repeatable inventory, independent restore and physical-host outage |
 | File services and TrueNAS — Project 06 | FILE01 access, quota, ABE, VSS, DFS Namespace, drive mapping and cleanup validated | TrueNAS deferred. Independent backup and file services HA remain open |
@@ -179,5 +181,5 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 
 ## Next Step
 
-Start Project 03 DNS with a read-only inventory of existing AD-integrated zones, records, forwarders and client DNS paths. Use the inventory to choose a controlled DNS scenario. NAS transfer, isolated AD restore and WSFC readiness are deferred.
+Begin with the remaining Project 03 external SSTP path pre-check for VPN01: review the router, public IPv4 or CGNAT, and inbound TCP 443 feasibility before any edge change. NAS transfer, isolated AD restore and WSFC readiness are deferred.
 
