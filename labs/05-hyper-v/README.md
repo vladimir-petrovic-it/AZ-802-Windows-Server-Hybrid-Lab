@@ -30,7 +30,7 @@ This lab covers:
 - validation of the existing `GG-IT-Users` to `DL-FILE01-IT-RW` AGDLP path;
 - validation that Command Prompt, Run, and Control Panel restrictions are enforced.
 
-Windows LAPS, Defender Firewall, advanced auditing, local administrator group management, and PowerShell logging are intentionally reserved for a separate workstation security baseline lab.
+The original deployment scope covers domain integration. Subsequent workstation administration and LAPS evidence is recorded in the [follow-up](#client01-workstation-administration-and-laps-recovery).
 
 ## Existing Environment
 
@@ -201,3 +201,17 @@ The original certificate-based replication direction from `HV-HOST01` to `HV-HOS
 The operator explicitly confirmed cleanup of the test data on the restored primary guest. The exact cleanup time was not recorded, and deletion on the replica was not independently verified.
 
 Physical-host loss and clustered high availability remain open. The read-only Windows Server Failover Clustering readiness assessment is deferred.
+
+## December 2026 Addendum — LAB-SRV01 Server Core Deployment
+
+On 15 December, `LAB-SRV01` was deployed on `HV-HOST01` as a Generation 2 guest with two vCPUs, 2 GB minimum and startup memory, 3.5 GB maximum memory and a dynamically expanding 60 GB VHDX. The guest uses the external Hyper-V switch and has automatic checkpoints disabled. Windows Server 2025 Standard Evaluation Server Core reported build 26100.
+
+The guest uses static IPv4 and the two internal AD DNS servers. A router-advertised IPv6 resolver remained visible after clearing the IPv6 DNS setting. Disabling the Ethernet IPv6 binding was confirmed for this IPv4-only lab segment.
+
+The computer object was enabled in the Member Servers OU. The domain secure channel returned True and DC discovery selected DC02. From `MGMT01`, Kerberos WinRM identification and an interactive `Enter-PSSession` succeeded. The remote session returned the expected hostname and Windows PowerShell 5.1.26100.1591. RDP enablement and post-installation ISO removal remain unverified.
+
+## CLIENT01 Workstation Administration and LAPS Recovery
+
+The October lab validated acceptance of the current Windows LAPS credential for the managed local recovery account. A separate console launch authenticated under that identity, but the resulting PowerShell window did not accept input. The operator subsequently confirmed credential acceptance. Full interactive console use, scheduled password rotation, complete policy and delegation readback, and cleanup remain unverified.
+
+The workstation administrator and standard user were tested separately. The dedicated workstation administrator had administrative access through the workstation administrators group, and the standard domain user did not. The follow-up confirmed the intended local group model without routine Domain Admin access.
