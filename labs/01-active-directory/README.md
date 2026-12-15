@@ -851,7 +851,7 @@ The planned file server was deployed as `FILE01`, and its domain integration, Fi
 
 Remaining work:
 
-1. Implement the separate workstation security baseline lab, beginning with Windows LAPS.
+1. Review the remaining workstation security baseline after the earlier [CLIENT01 LAPS recovery credential check](../05-hyper-v/README.md#client01-workstation-administration-and-laps-recovery).
 2. The DC02 sign-in, FSMO review and System State backup catalog are validated. Deferred AD recovery work includes a NAS copy and isolated restore. Branch-site scenarios remain open.
 3. Add independent backup/recovery evidence. FILE01 read-only negative, quota-exhaustion and ABE tests were completed on 11 October and are documented in [Lab 04](../04-file-services/README.md).
 
@@ -1001,3 +1001,16 @@ Get-WinEvent -LogName Microsoft-Windows-Backup -MaxEvents 4
 The backup log recorded the start at 18:30:04 and successful completion at 19:20:29 local time (event IDs 1, 4 and 14). The catalog reported version `11/29/2026-17:30` on `E:` with System State available for recovery. Both backup result codes were 0. A direct replication check from MGMT01 returned 0/5 failures in both directions for both domain controllers.
 
 The backup VHDX remains attached and shares the physical datastore with DC01. Transfer to separate NAS storage and an isolated restore test are deferred.
+
+## December 2026 Addendum — Delegated Service Administration
+
+On 1 December, a standard domain operator authenticated to a dedicated PowerShell JEA endpoint on `MGMT01` using Kerberos. The restricted session used a WinRM virtual account and mapped an AD security group to a service-operator role capability. The restart command accepted only `Spooler`.
+
+| Validation | Observed result |
+|---|---|
+| Query and restart Print Spooler | The service was queryable and returned to Running after restart |
+| Request a restart for another service | Parameter binding rejected the name because it was outside the allowed set |
+| Look up `Stop-Service` and `Restart-Computer` in the restricted session | Both were unavailable |
+| Audit checkpoint | Session transcript and Service Control Manager event 7036 recorded the operation |
+
+The endpoint was registered and the functional tests passed on the date shown. Evidence of endpoint and test-artifact cleanup was unavailable. The [October WAC second-hop finding](#wac-remote-dns-dynamic-update-warning) remains a separate case. The remote dynamic-update test failed with `SEC_E_NO_CREDENTIALS` and the equivalent local DC test passed. A successful delegated second-hop retest for that WAC case remains open.
