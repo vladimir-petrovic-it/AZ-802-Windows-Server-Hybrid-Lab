@@ -6,6 +6,8 @@ The repository is aligned with AZ-802 subject areas, but it is designed as a pro
 
 ## Current Status
 
+**15 December 2026 — Server Core management validated.** `LAB-SRV01` was deployed as a Hyper-V guest, joined to the domain and administered over Kerberos PowerShell remoting from `MGMT01`. The evidence review also recovered the 1 December [Spooler-only JEA validation on MGMT01](labs/01-active-directory/README.md#december-2026-addendum--delegated-service-administration) and the earlier [CLIENT01 Windows LAPS recovery credential check](labs/05-hyper-v/README.md#client01-workstation-administration-and-laps-recovery).
+
 **9 December 2026 — Advanced DNS validated.** The AD-integrated reverse zone and eight static PTR records are in service. Forwarding was verified on the wire, and the temporary conditional forwarder, query policy and DNSSEC test zones were exercised and removed. Both DCs closed with zero AD replication errors. [Advanced DNS implementation and evidence](labs/02-dns/README.md#december-2026-addendum--advanced-dns)
 
 **4 December 2026 — Network ACL validation complete.** LAB-NET-03 verified ICMP and selective TCP filtering on VLAN 50 ingress. Rollback restored traffic and removed the test ACL, its binding and temporary listeners. Inter-VLAN routing, startup readback and DHCP service failover for both reserved test clients also passed. DHCP with an active ACL remains untested. [Network architecture and evidence](docs/network.md)
@@ -24,7 +26,8 @@ The core infrastructure milestone was completed on 4 October 2026. The `FILE01` 
 | `HV-HOST02` | Windows Server 2025 Core and Hyper-V; `192.168.1.15`; hosts DC02; OS-visible RAM 7.84 GB; inventory complete; driver hardening remains open |
 | `DC02` | Windows Server 2025 Standard Core; additional writable AD DS/DNS/GC/KDC; `192.168.1.16`; domain time hierarchy |
 | Directory | Forest/domain `ad.petrovicinfra.com`; NetBIOS name `PETROVIC` |
-| `MGMT01` | Domain-joined Windows Server 2025 management server with RSAT, RDP, and Windows DHCP at `192.168.1.13` |
+| `MGMT01` | Domain-joined Windows Server 2025 management server with RSAT, RDP, DHCP and a validated Spooler-only JEA scenario at `192.168.1.13` |
+| `LAB-SRV01` | Windows Server 2025 Standard Evaluation Core guest on HV-HOST01. Domain join and Kerberos PowerShell remoting validated |
 | `FILE01` | Domain-joined file server and Windows DHCP partner at `192.168.1.12`, with a dedicated 40 GB dynamic data VHDX on NTFS `D:` |
 | `VPN01` | Windows Server 2025 Standard Desktop Experience; `192.168.1.14`; RRAS/SSTP + NPS; domain joined in Member Servers OU |
 | `CLIENT01` | Windows 11 Enterprise workstation; `192.168.1.20`; Secure Boot and vTPM; joined to the Standard workstation OU; domain logon, Kerberos, GPO, RDP, file mapping, and SSTP VPN client validation completed |
@@ -57,6 +60,7 @@ flowchart TB
     H2 --- DC2["DC02 · AD DS and DNS"]
     DC1 <-->|"AD and DNS replication"| DC2
     H1 --- M["MGMT01 · RSAT and DHCP"]
+    H1 --- L["LAB-SRV01 · Server Core"]
     H1 --- F["FILE01 · SMB, DFS and DHCP"]
     H1 --- V["VPN01 · RRAS/SSTP and NPS"]
     H1 --- C["CLIENT01 · Windows 11"]
@@ -160,11 +164,11 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 | Core AD domain and CLIENT01 integration | Completed and validated | Project 02 tracks resilience and recovery |
 | Group Policy — Lab 03 | Practical block and cleanup validated | Regression checks when policy changes |
 | AD resilience and recovery — Project 02 | DC02, DNS, replication, guest outage sign-in, time, FSMO ownership and DC01 System State backup catalog validated | NAS copy and isolated restore deferred. Site scenarios open |
-| Network services and VPN — Project 03 | LAB-NET-01/02/03, scoped DHCP service resilience, VPN/NPS and Advanced DNS validated | External SSTP path pre-check. DHCP under an active ACL and the remaining DNS validation are open |
-| Hybrid management — Project 04 | Local WAC and RSAT management validated | JEA and Azure Arc |
-| Hyper-V operations — Project 05 | Guest deployment and planned and unplanned Replica recovery validated | Export/import, repeatable inventory, independent restore and physical-host outage |
+| Network services and VPN — Project 03 | LAB-NET-01/02/03, scoped DHCP service resilience, local SSTP/NPS and eight Advanced DNS checks validated | External SSTP behind CGNAT, RRAS boot and accounting, DHCP under an active ACL, and remaining DNS validation |
+| Hybrid management — Project 04 | WAC, RSAT, MGMT01 Spooler-only JEA and LAB-SRV01 Kerberos remoting validated | JEA cleanup evidence, WAC second-hop remediation and Azure Arc |
+| Hyper-V operations — Project 05 | LAB-SRV01 guest deployment and planned and unplanned Replica recovery validated | LAB-SRV01 ISO removal confirmation, export/import, repeatable inventory, independent restore and physical-host outage |
 | File services and TrueNAS — Project 06 | FILE01 access, quota, ABE, VSS, DFS Namespace, drive mapping and cleanup validated | TrueNAS deferred. Independent backup and file services HA remain open |
-| Windows and AD hardening — Project 07 | Dedicated CLIENT01 workstation administration validated | Broader LAPS, Defender, auditing and HOST02 driver work |
+| Windows and AD hardening — Project 07 | CLIENT01 workstation administration and Windows LAPS recovery credential acceptance validated | Review remaining LAPS rotation and delegation evidence, Defender, auditing and HOST02 driver work |
 | Hybrid identity — Project 08 | Planned | Directory integration |
 | Monitoring — Project 09 | Planned | Zabbix monitoring and incident evidence |
 | Failover clustering — Project 10 | Deferred | Read-only readiness before cluster validation |
@@ -175,6 +179,7 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 
 - Every lab includes prerequisites, architecture, exact commands, validation, troubleshooting, lessons learned, and limitations.
 - Results are marked complete only when they have been tested.
+- Check the current lab register, this repository and prior evidence before each sublab. Record failed commands and reconcile configuration, validation, cleanup and publication before moving on. Repeat a passing test only for a documented technical reason.
 - Passwords, tokens, private keys, certificates, public home IP addresses, VM disks, ISO images, and raw sensitive exports are never committed.
 - Screenshots are optional supporting evidence; commands and observed outcomes provide the primary technical record.
 - This is a homelab. Multiple VMs on one physical host do not demonstrate host-level high availability.
