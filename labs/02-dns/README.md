@@ -837,3 +837,9 @@ The test zone and its zone file were subsequently removed. The lab used disposab
 Comparing direct DNS answers from both DCs helped identify when a newly replicated record became available. Comparing AD object state with the DNS service view isolated stale conditional-forwarder state. The packet capture demonstrated which forwarder received the upstream query. DNSKEY and RRSIG responses established record delivery for the signed zone.
 
 The remaining validation includes packet-level forwarding on DC02, root-hints fallback, independent DNSSEC cryptographic and chain-of-trust verification, and final signing-key removal from the cryptographic store. Raw packet captures, resolver transaction payloads, key material, privileged account names and public home IP information are excluded from this addendum.
+
+## 9 December Follow-up — VPN Edge and Local Recovery
+
+The earlier local SSTP/NPS authorization and routed SMB tests passed in October. On 9 December, a manual RRAS start restored LAN TCP 443 and TLS, and the expected certificate identity was observed. The follow-up did not include a new SSTP authentication test. Automatic RRAS startup at boot and a fresh NPS accounting write remain open.
+
+The router WAN address and public egress address differed, with the WAN address in shared address space consistent with CGNAT. The external check did not establish the VPN server's TLS identity or an SSTP session. The operator confirmed disabling the temporary forwarding rule. External SSTP remains open pending an inbound ISP path.
