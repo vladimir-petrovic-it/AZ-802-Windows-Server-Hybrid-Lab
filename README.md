@@ -6,6 +6,8 @@ The repository is aligned with AZ-802 subject areas, but it is designed as a pro
 
 ## Current Status
 
+**24 December 2026 — [Windows Server monitoring](labs/09-security-monitoring/README.md) validated.** Performance counters linked a controlled CPU increase to PID 400 on LAB-SRV01. Mean CPU returned from 50.84% to 0.45% after the worker exited.
+
 **22 December 2026 — [LAB-SRV01 firewall hardening](labs/03-group-policy/README.md#lab-srv01-firewall-and-winrm-hardening) validated and retained.** On the active Domain profile, `MGMT01` retained Kerberos remoting over TCP 5985. The same port became unreachable from `CLIENT01`, and the server logged five dropped SYN packets. Security filtering excluded `VPN01` in the same OU.
 
 **15 December 2026 — Server Core management validated.** `LAB-SRV01` was deployed as a Hyper-V guest, joined to the domain and administered over Kerberos PowerShell remoting from `MGMT01`. The evidence review also recovered the 1 December [Spooler-only JEA validation on MGMT01](labs/01-active-directory/README.md#december-2026-addendum--delegated-service-administration) and the earlier [CLIENT01 Windows LAPS recovery credential check](labs/05-hyper-v/README.md#client01-workstation-administration-and-laps-recovery).
@@ -172,7 +174,7 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 | File services and TrueNAS — Project 06 | FILE01 access, quota, ABE, VSS, DFS Namespace, drive mapping and cleanup validated | TrueNAS deferred. Independent backup and file services HA remain open |
 | Windows and AD hardening — Project 07 | CLIENT01 workstation administration and Windows LAPS recovery credential acceptance validated. LAB-SRV01 Domain WinRM restriction validated | Final GPO version numbers and an independent VPN01 rule check remain unverified. Review remaining LAPS rotation and delegation evidence, Defender, auditing and HOST02 driver work |
 | Hybrid identity — Project 08 | Planned | Directory integration |
-| Monitoring — Project 09 | Windows Server monitoring planned | Performance Monitor, Event Logs and Data Collector Sets. Zabbix deferred |
+| [Monitoring — Project 09](labs/09-security-monitoring/README.md) | PerfMon baseline, event correlation, PID attribution and recovery validated | MGMT01 memory and time-source review. Zabbix deferred |
 | Failover clustering — Project 10 | Deferred | Read-only readiness before cluster validation |
 | Backup and recovery — Project 11 | Planned | Measured independent file, directory and service restores |
 | Final incident — Project 12 | Planned | Cross-service troubleshooting and recovery evidence |
@@ -188,5 +190,5 @@ The networking series has completed **3 of 7 numbered labs (43%)**. [Networking 
 
 ## Next Step
 
-Establish a Windows Server performance baseline with Performance Monitor and Data Collector Sets, then correlate the measurements with Windows Event Logs. External SSTP remains open pending a viable inbound path. NAS transfer, isolated AD restore and WSFC readiness remain deferred.
+Azure Hybrid Management begins with Azure Arc. External SSTP remains open pending a viable inbound path. NAS transfer, isolated AD restore and WSFC readiness remain deferred.
 
